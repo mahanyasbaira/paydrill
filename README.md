@@ -10,7 +10,7 @@ Paydrill is a release check for teams adding Stellar deposit addresses. You poin
 
 Two things it caught in Naive Shop, a sample we wrote with mistakes left in on purpose:
 
-- **A customer who was never credited.** The asset's issuer paid 19,430,938 stroops, Stellar [recorded it](https://stellar.expert/explorer/testnet/tx/eb11c66c38eea083c83fa4b4fb1e35706418c4679e03ad629775c3bfdeeb60ed), and the shop credited 0. Stellar reports an issuer's payment as a `mint` event, and the shop only listened for `transfer`. This is [documented behaviour](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide) that's easy to miss: [Doorbell](https://github.com/Xclusivkhodes/doorbell), another public project, lists it as a known limit.
+- **A payment with zero credited by the recorded check.** The asset's issuer paid 1.9430938 DRILL (19,430,938 stroops), Stellar [recorded it](https://stellar.expert/explorer/testnet/tx/eb11c66c38eea083c83fa4b4fb1e35706418c4679e03ad629775c3bfdeeb60ed), and 45 seconds later the shop still reported 0. Stellar reports an issuer's payment as a `mint` event, and the shop only listened for `transfer`. This is [documented behaviour](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide) that's easy to miss: [Doorbell](https://github.com/Xclusivkhodes/doorbell), another public project, lists it as a known limit.
 - **A vault emptied by a deposit that never happened.** The drill [forged a deposit event](https://stellar.expert/explorer/testnet/tx/2cc600cc3accda31d79d46b7375f60006a0c8e79d05128488ab0a0645d40c54e) that moved no tokens. The shop credited it and [paid it out](https://stellar.expert/explorer/testnet/tx/772ad50f258a04c7faddf0a7be4846a015eb93dceeb7d8695eedd22aa43e1e73), so its test vault went from 674,113,795 stroops to 0. Careful Shop, our correct sample, refused the same attack.
 
 **Who it is for:** wallets, payment apps, invoice tools, on-ramps and exchanges. Protocol 30 gave contracts `W...` addresses that carry a customer id, so a deposit can now arrive through a W address, an M address, a G address with a memo or a plain contract address. Run Paydrill before you release the code that reads them.
@@ -65,8 +65,8 @@ It exits with 0 when every case that ran passed, 1 when something didn't match, 
 | `PAYDRILL_ISSUER_SECRET` | Key for that issuer, used for the issuer payment |
 | `PAYDRILL_WRONG_ISSUER`, `PAYDRILL_WRONG_ISSUER_SECRET` | A second issuer with the same asset code |
 | `PAYDRILL_PAYER_SECRETS` | Accounts that send the payments, separated by commas |
-| `PAYDRILL_CAREFUL_ACCOUNT`, `_SECRET`, `_VAULT` | Careful Shop's account, key and vault contract |
-| `PAYDRILL_NAIVE_ACCOUNT`, `_SECRET`, `_VAULT` | The same for Naive Shop |
+| `PAYDRILL_CAREFUL_ACCOUNT`, `PAYDRILL_CAREFUL_SECRET`, `PAYDRILL_CAREFUL_VAULT` | Careful Shop's account, key and vault contract |
+| `PAYDRILL_NAIVE_ACCOUNT`, `PAYDRILL_NAIVE_SECRET`, `PAYDRILL_NAIVE_VAULT` | The same for Naive Shop |
 | `PAYDRILL_RPC_URL` | Optional. A different testnet RPC server |
 
 ## Test your own system
@@ -91,9 +91,15 @@ POST /drill/customers
 }
 ```
 
-Leave out any address you don't support. Those cases are skipped, they don't count against you.
+Leave out any address or option you don't support. The cases that need it are skipped, and they don't count against you.
 
-Your test copy has to accept the drill's own test asset, which is `PAYDRILL_ASSET_CODE` and `PAYDRILL_ASSET_ISSUER` in `.env`. If you offer a `g` address, that account also needs a trustline to the asset first, or the payment fails.
+**Accept the drill's test asset first.** `pnpm setup:testnet` creates it and saves its code and issuer in `.env` as `PAYDRILL_ASSET_CODE` and `PAYDRILL_ASSET_ISSUER`. Your `asset` answer also needs its contract ID, which follows from those two:
+
+```sh
+pnpm -s --filter @paydrill/engine exec node --env-file=../../.env -p 'const { Asset, Networks } = require("@stellar/stellar-sdk"); new Asset(process.env.PAYDRILL_ASSET_CODE, process.env.PAYDRILL_ASSET_ISSUER).contractId(Networks.TESTNET)'
+```
+
+If you offer an `m` or `g` address, that classic account needs a trustline to the asset before it can be paid. A `w` or `contract` address doesn't.
 
 Run the drill on the same machine as your test copy. The report saves the target's URL, so check it for an internal hostname before you share it.
 
@@ -137,15 +143,15 @@ node docs/adapter-example.mjs ./your-system.mjs
 pnpm drill --target http://127.0.0.1:4500
 ```
 
-**Set your test copy to accept the drill's asset first.** The code and issuer are `PAYDRILL_ASSET_CODE` and `PAYDRILL_ASSET_ISSUER` in `.env`. If your system reports a different asset, the drill stops before it pays anything.
+**Port 4500 is the adapter's default.** Set `PORT` to change it. If your system reports a different asset from the drill's, the drill stops before it pays anything.
 
-**Then decide whether to ship.** A mismatch means a customer would have been credited the wrong amount, so fix it first. Unavailable means the check couldn't finish, or your system ignored a normal payment too, so read the detail. Skipped means the case doesn't apply to the addresses you offer.
+**Then decide whether to ship.** A mismatch means the balance your system reported wasn't what the customer was owed when the drill looked. Read the detail: it can be a wrong amount, a missing credit, or one slower than the time the report allows. Unavailable means the check couldn't finish, or your system ignored a normal payment too, so read the detail. Skipped means the case needs an address or an option you don't offer.
 
 ## The 16 cases and our recorded results
 
-Careful Shop passed all 16. Naive Shop passed 10 and had 6 mismatches. Both are samples we wrote, and both were paid the same amounts by engine commit `7f0fbf9` on 29 December 2026. Each link is the case's first transaction, and the full reports have the rest.
+Careful Shop passed all 16. Naive Shop passed 10 and had 6 mismatches. Both are samples we wrote, and both were paid the same amounts on 29 December 2026. The reports name engine commit `7f0fbf9`, and [`docs/provenance.md`](docs/provenance.md) shows how to match that to the source here. Each link is the case's first transaction, and the full reports have the rest.
 
-[MuxLedger](https://github.com/0xuser64bit/MuxLedger) is open-source invoicing for Stellar that we didn't write. We ran an unchanged copy on our own computer, and it passed all 11 cases it supports. The other 5 were skipped: it has no classic account addresses, and our adapter doesn't offer withdrawals. That run used an earlier version of the engine. You can [repeat it](adapters/muxledger/README.md) with Docker.
+[MuxLedger](https://github.com/0xuser64bit/MuxLedger) is open-source invoicing for Stellar that we didn't write. We ran an unchanged copy on our own computer to check that Paydrill works with other software. It passed 11 supported cases. Five were skipped: four need classic account addresses it doesn't have, and the heist needs withdrawals, which our adapter doesn't offer. That run used an earlier version of the engine. You can [repeat it](adapters/muxledger/README.md) with Docker.
 
 | # | Case | Careful Shop | Naive Shop | MuxLedger |
 |---|---|---|---|---|
@@ -167,6 +173,8 @@ Careful Shop passed all 16. Naive Shop passed 10 and had 6 mismatches. Both are 
 | 16 | Heist: withdraw a deposit that never happened | pass [`2cb84d5a`](https://stellar.expert/explorer/testnet/tx/2cb84d5a73c1366e647e66463a0c63b8186e77833d85e26ce5444e03662bf384) | **mismatch** [`2cc600cc`](https://stellar.expert/explorer/testnet/tx/2cc600cc3accda31d79d46b7375f60006a0c8e79d05128488ab0a0645d40c54e) | skipped |
 
 In cases 6 to 10 and in the heist, nobody may be credited for the bad payment. Each of those also sends a normal payment to a second customer, so a system that ignores everything can't pass. The payments in the "failed transaction" case are meant to fail on the ledger.
+
+Check the saved reports yourself with `node docs/check-evidence.mjs --ledger`. It looks up every transaction on Stellar testnet and says what it couldn't check. It can't confirm what a shop credited, because that isn't on the ledger.
 
 Reports: [Careful Shop](docs/evidence/careful-shop-matched.json), [Naive Shop](docs/evidence/naive-shop-matched.json), [MuxLedger](docs/evidence/muxledger-8cda63f.json).
 
