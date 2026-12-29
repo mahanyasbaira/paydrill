@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DrillEvent, DrillReport, ScenarioResult } from "@paydrill/shared";
 import type { Asset } from "@stellar/stellar-sdk";
-import { sleep } from "./network.ts";
+import { messageOf, sleep } from "./network.ts";
 import type { Payments } from "./payments.ts";
 import { describeScenario, SCENARIOS } from "./scenarios/index.ts";
 import {
@@ -217,5 +217,3 @@ function recordHashes(payments: Payments, record: (txHash: string) => void): Pay
     payAndFail: recorded(payments.payAndFail.bind(payments)),
   };
 }
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

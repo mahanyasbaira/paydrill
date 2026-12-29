@@ -3,6 +3,7 @@ import { runDrill } from "./drill.ts";
 import { RunStore } from "./runs.ts";
 import { createApiServer } from "./server.ts";
 import { openTestnetLanes } from "./testnet.ts";
+import { messageOf } from "./network.ts";
 
 const PORT = 4100;
 const HOST = "127.0.0.1";
@@ -19,6 +20,6 @@ try {
 }
 
 function fail(error: unknown): never {
-  process.stderr.write(`Engine stopped: ${error instanceof Error ? error.message : error}\n`);
+  process.stderr.write(`Engine stopped: ${messageOf(error)}\n`);
   process.exit(1);
 }

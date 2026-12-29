@@ -1,4 +1,4 @@
-import { Networks, rpc } from "@stellar/stellar-sdk";
+import { Contract, Keypair, Networks, rpc, xdr } from "@stellar/stellar-sdk";
 
 export const TESTNET_RPC_URL = "https://soroban-testnet.stellar.org";
 
@@ -29,4 +29,28 @@ export async function withRetry<T>(read: () => Promise<T>, attempts = 5): Promis
       await sleep(300 * 2 ** attempt);
     }
   }
+}
+
+/** The SDK throws plain objects for some RPC errors, so `String(error)` is not enough. */
+export function messageOf(error: unknown): string {
+  const message = (error as { message?: unknown } | null)?.message;
+  return typeof message === "string" ? message : String(error);
+}
+
+/** Missing entries are simply left out of the answer, so an outage never looks like "missing". */
+export async function allExist(
+  server: rpc.Server,
+  addresses: { accounts?: string[]; contracts?: string[] },
+): Promise<boolean> {
+  const { accounts = [], contracts = [] } = addresses;
+  const keys = [
+    ...accounts.map((account) =>
+      xdr.LedgerKey.account(
+        new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(account).xdrAccountId() }),
+      ),
+    ),
+    ...contracts.map((contract) => new Contract(contract).getFootprint()),
+  ];
+  const { entries } = await withRetry(() => server.getLedgerEntries(...keys));
+  return entries.length === keys.length;
 }

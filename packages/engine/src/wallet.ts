@@ -110,7 +110,10 @@ export class Wallet {
     if (memo) builder.addMemo(memo);
 
     let transaction = builder.build();
-    if (contractCall) transaction = await this.server.prepareTransaction(transaction);
+    if (contractCall) {
+      const unprepared = transaction;
+      transaction = await withRetry(() => this.server.prepareTransaction(unprepared), 3);
+    }
     if (beforeSigning) transaction = beforeSigning(transaction);
     transaction.sign(this.keypair, ...extraSigners);
     return transaction;

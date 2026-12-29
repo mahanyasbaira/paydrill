@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { Address, Asset, Keypair, Networks, Operation, type rpc } from "@stellar/stellar-sdk";
 import { ENV_PATH, readDeployments, readEnv } from "../config.ts";
-import { connectToTestnet, TESTNET_RPC_URL, withRetry } from "../network.ts";
+import { allExist, connectToTestnet, TESTNET_RPC_URL, withRetry } from "../network.ts";
 import { Wallet } from "../wallet.ts";
 
 const ASSET_CODE = "DRILL";
@@ -18,22 +18,20 @@ export async function isSetUp(): Promise<boolean> {
   if (!PAYDRILL_PAYER_SECRETS || !PAYDRILL_NAIVE_VAULT) return false;
   const server = await connectToTestnet(env.PAYDRILL_RPC_URL ?? TESTNET_RPC_URL);
   const payer = Keypair.fromSecret(PAYDRILL_PAYER_SECRETS.split(",")[0]!).publicKey();
-  try {
-    await server.getAccount(payer);
-    await server.getContractInstance(PAYDRILL_NAIVE_VAULT);
-    return true;
-  } catch (error) {
-    // A network problem must not be mistaken for a reset: that would replace the keys.
-    if (/not found|does not exist|no contract|could not (find|obtain)/i.test(String(error))) return false;
-    throw error;
-  }
+  const contracts = [PAYDRILL_NAIVE_VAULT];
+  return allExist(server, { accounts: [payer], contracts });
 }
 
 /** Creates and funds throwaway testnet accounts and a test asset, then saves them in .env. */
 export async function setUp(log: (message: string) => void): Promise<void> {
   const deployments = readDeployments();
   const server = await connectToTestnet(process.env.PAYDRILL_RPC_URL ?? TESTNET_RPC_URL);
-  await assertContractsExist(server, Object.values(deployments.contracts));
+  const contracts = Object.values(deployments.contracts).map(({ contractId }) => contractId);
+  if (!(await allExist(server, { contracts }))) {
+    throw new Error(
+      "The Paydrill contracts are not on testnet. If testnet was reset, run contracts/deploy-testnet.sh.",
+    );
+  }
 
   const issuer = Keypair.random();
   const wrongIssuer = Keypair.random();
@@ -119,22 +117,6 @@ async function deployVault(server: rpc.Server, admin: Keypair, wasmHash: Buffer)
     { contractCall: true },
   );
   return Address.fromScVal(result).toString();
-}
-
-async function assertContractsExist(
-  server: rpc.Server,
-  contracts: { contractId: string }[],
-): Promise<void> {
-  for (const { contractId } of contracts) {
-    try {
-      await withRetry(() => server.getContractInstance(contractId), 2);
-    } catch (error) {
-      throw new Error(
-        `Contract ${contractId} is not on testnet. If testnet was reset, run contracts/deploy-testnet.sh.`,
-        { cause: error },
-      );
-    }
-  }
 }
 
 /** Replaces our own settings and keeps any other lines already in the file. */

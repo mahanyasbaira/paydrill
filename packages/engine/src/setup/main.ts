@@ -1,4 +1,5 @@
 import { isSetUp, setUp } from "./setup.ts";
+import { messageOf } from "../network.ts";
 
 const log = (message: string) => process.stdout.write(`${message}\n`);
 
@@ -9,6 +10,6 @@ try {
     await setUp(log);
   }
 } catch (error) {
-  process.stderr.write(`Setup failed: ${error instanceof Error ? error.message : error}\n`);
+  process.stderr.write(`Setup failed: ${messageOf(error)}\n`);
   process.exitCode = 1;
 }

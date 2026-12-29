@@ -1,7 +1,7 @@
 import { Networks, rpc } from "@stellar/stellar-sdk";
 import { afterEach, expect, test, vi } from "vitest";
 import { loadConfig } from "../src/config.ts";
-import { assertTestnet, connectToTestnet } from "../src/network.ts";
+import { assertTestnet, connectToTestnet, messageOf } from "../src/network.ts";
 import { stroopsToDecimal } from "../src/payments.ts";
 import { confusableId } from "../src/scenarios/large-id.ts";
 
@@ -39,4 +39,10 @@ test("finds an id that rounds to the same number, only when there is one", () =>
     expect(Number(other)).toBe(Number(id));
     expect(other < 2n ** 64n).toBe(true);
   }
+});
+
+test("reads the message of the plain objects the SDK throws", () => {
+  expect(messageOf({ code: 404, message: "missing" })).toBe("missing");
+  expect(messageOf(new Error("broken"))).toBe("broken");
+  expect(messageOf("text")).toBe("text");
 });

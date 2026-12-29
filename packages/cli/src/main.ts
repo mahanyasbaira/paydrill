@@ -1,4 +1,4 @@
-import { loadConfig, openTestnetLanes, runDrill } from "@paydrill/engine";
+import { loadConfig, messageOf, openTestnetLanes, runDrill } from "@paydrill/engine";
 import { readArgs, USAGE, type Args } from "./args.ts";
 import { print, printError, printProgress, printReport } from "./output.ts";
 import { exitCodeFor } from "./report.ts";
@@ -34,8 +34,4 @@ async function main(): Promise<number> {
     printError(`The drill could not start: ${messageOf(error)}`);
     return COULD_NOT_START;
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
