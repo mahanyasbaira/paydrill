@@ -13,3 +13,4 @@ dist-judge/
 .enola/
 test_snapshots/
 .enola/
+.vercel/
