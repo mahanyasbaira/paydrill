@@ -11,3 +11,4 @@ dist/
 .worktrees/
 .enola/
 test_snapshots/
+.enola/
