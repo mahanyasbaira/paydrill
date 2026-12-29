@@ -1,0 +1,14 @@
+{
+  "name": "@paydrill/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@paydrill/engine": "workspace:*",
+    "@paydrill/shared": "workspace:*"
+  }
+}
