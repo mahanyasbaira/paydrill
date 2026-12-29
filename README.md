@@ -244,4 +244,4 @@ Mahanyas Baira (web app, README) and Siddhartha Tikaigari (contracts, engine, co
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for our own code. Each package keeps its own license. The page uses two fonts under the SIL Open Font License 1.1, [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) and [Ibarra Real Nova](https://github.com/googlefonts/ibarrareal). We rendered the tray films ourselves, from the scene in `apps/web/film-source`. MuxLedger is MIT licensed, and the adapter downloads it instead of copying it.
