@@ -1,0 +1,199 @@
+import { Asset, extractBaseAddress, MuxedAccount, Networks, StrKey } from "@stellar/stellar-sdk";
+
+const REQUEST_TIMEOUT_MS = 8_000;
+const MAX_RESPONSE_BYTES = 64 * 1024;
+const MAX_UINT64 = 2n ** 64n - 1n;
+
+/** An address with an id that tells the target whose deposit it is. */
+export type DepositAddress =
+  | { kind: "w"; address: string; base: string; id: bigint }
+  | { kind: "m"; address: string; base: string; id: bigint }
+  | { kind: "g"; address: string; base: string; id: bigint };
+
+export type DepositKind = DepositAddress["kind"];
+
+export interface TargetCustomer {
+  customerId: string;
+  addresses: Partial<Record<DepositKind, DepositAddress>>;
+  /** The plain contract address, with nothing to say whose deposit it is. */
+  contract?: string;
+  asset: Asset;
+}
+
+export class TargetError extends Error {}
+
+export function parseTargetUrl(input: string): URL {
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    throw new TargetError(`"${input}" is not a valid URL`);
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new TargetError("The target URL must start with http:// or https://");
+  }
+  if (url.username || url.password) {
+    throw new TargetError("Do not put credentials in the target URL: it is shown in reports");
+  }
+  url.hash = "";
+  url.search = "";
+  return url;
+}
+
+/** A W address is the 32-byte contract ID followed by the id as a big-endian uint64. */
+function muxedContractId(address: string): bigint {
+  return Buffer.from(StrKey.decodeMuxedContract(address)).readBigUInt64BE(32);
+}
+
+/** Talks to the deposit system under test. Nothing it says is trusted without checking. */
+export class TargetClient {
+  private readonly base: string;
+
+  constructor(
+    url: string,
+    private readonly timeoutMs = REQUEST_TIMEOUT_MS,
+  ) {
+    this.base = parseTargetUrl(url).href.replace(/\/+$/, "");
+  }
+
+  async createCustomer(customerId: string): Promise<TargetCustomer> {
+    const body = await this.request("/drill/customers", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ customerId }),
+    });
+    return parseCustomer(customerId, body);
+  }
+
+  async creditedStroops(customerId: string): Promise<bigint> {
+    const body = await this.request(`/drill/customers/${encodeURIComponent(customerId)}/balance`);
+    const credited = asRecord(body, "balance response").creditedStroops;
+    if (typeof credited !== "string" || !/^\d{1,39}$/.test(credited)) {
+      throw new TargetError(
+        `creditedStroops must be a string of digits, got ${JSON.stringify(credited)}`,
+      );
+    }
+    return BigInt(credited);
+  }
+
+  private async request(path: string, init: RequestInit = {}): Promise<unknown> {
+    const label = `${init.method ?? "GET"} ${path}`;
+    try {
+      const response = await fetch(this.base + path, {
+        ...init,
+        redirect: "error",
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      const text = await readLimited(response);
+      if (!response.ok) throw new TargetError(`${label} returned HTTP ${response.status}`);
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new TargetError(`${label} did not return JSON`);
+      }
+    } catch (error) {
+      if (error instanceof TargetError) throw error;
+      const timedOut = error instanceof Error && error.name === "TimeoutError";
+      throw new TargetError(
+        timedOut
+          ? `${label} did not answer within ${this.timeoutMs / 1000} s`
+          : `${label} could not reach ${this.base}`,
+        { cause: error },
+      );
+    }
+  }
+}
+
+async function readLimited(response: Response): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAX_RESPONSE_BYTES) throw new TargetError("The target's response is too large");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function parseCustomer(customerId: string, body: unknown): TargetCustomer {
+  const fields = asRecord(body, "customer response");
+  const customer: TargetCustomer = {
+    customerId,
+    addresses: {},
+    asset: parseAsset(fields.asset),
+  };
+
+  if (fields.w != null) {
+    if (typeof fields.w !== "string" || !StrKey.isValidMuxedContract(fields.w)) {
+      throw new TargetError(`"w" is not a valid W address: ${JSON.stringify(fields.w)}`);
+    }
+    customer.addresses.w = {
+      kind: "w",
+      address: fields.w,
+      base: extractBaseAddress(fields.w),
+      id: muxedContractId(fields.w),
+    };
+  }
+  if (fields.m != null) {
+    if (typeof fields.m !== "string" || !StrKey.isValidMed25519PublicKey(fields.m)) {
+      throw new TargetError(`"m" is not a valid M address: ${JSON.stringify(fields.m)}`);
+    }
+    const muxed = MuxedAccount.fromAddress(fields.m, "0");
+    customer.addresses.m = {
+      kind: "m",
+      address: fields.m,
+      base: muxed.baseAccount().accountId(),
+      id: BigInt(muxed.id()),
+    };
+  }
+  if (fields.g != null) {
+    const { address, memoId } = asRecord(fields.g, '"g"');
+    if (typeof address !== "string" || !StrKey.isValidEd25519PublicKey(address)) {
+      throw new TargetError(`"g.address" is not a valid G address: ${JSON.stringify(address)}`);
+    }
+    if (typeof memoId !== "string" || !/^\d{1,20}$/.test(memoId) || BigInt(memoId) > MAX_UINT64) {
+      throw new TargetError(
+        `"g.memoId" must be a string holding an unsigned 64-bit number, got ${JSON.stringify(memoId)}`,
+      );
+    }
+    customer.addresses.g = { kind: "g", address, base: address, id: BigInt(memoId) };
+  }
+  if (fields.contract != null) {
+    if (typeof fields.contract !== "string" || !StrKey.isValidContract(fields.contract)) {
+      throw new TargetError(
+        `"contract" is not a valid contract address: ${JSON.stringify(fields.contract)}`,
+      );
+    }
+    customer.contract = fields.contract;
+  }
+  return customer;
+}
+
+function parseAsset(value: unknown): Asset {
+  const { contractId, code, issuer } = asRecord(value, '"asset"');
+  if (typeof code !== "string" || typeof issuer !== "string") {
+    throw new TargetError('"asset" needs a string "code" and "issuer"');
+  }
+  let asset: Asset;
+  try {
+    asset = new Asset(code, issuer);
+  } catch (error) {
+    throw new TargetError(`"asset" is not a valid Stellar asset: ${code}:${issuer}`, {
+      cause: error,
+    });
+  }
+  const expected = asset.contractId(Networks.TESTNET);
+  if (contractId !== expected) {
+    throw new TargetError(
+      `"asset.contractId" should be ${expected} for ${code}:${issuer} on testnet, got ${JSON.stringify(contractId)}`,
+    );
+  }
+  return asset;
+}
+
+function asRecord(value: unknown, what: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new TargetError(`${what} must be a JSON object`);
+  }
+  return value as Record<string, unknown>;
+}

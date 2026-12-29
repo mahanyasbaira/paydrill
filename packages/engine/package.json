@@ -1,0 +1,17 @@
+{
+  "name": "@paydrill/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "setup": "tsx src/setup/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@paydrill/shared": "workspace:*",
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
