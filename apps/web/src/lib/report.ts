@@ -1,4 +1,4 @@
-import type { CustomerCredit, DrillReport, ScenarioResult, Verdict } from "@paydrill/shared";
+import type { CustomerCredit, DrillReport, ScenarioResult, Verdict, WithdrawalAttempt } from "@paydrill/shared";
 
 /** Facts newer engines may add. Older reports don't have them, and we never fill them in ourselves. */
 export interface ReportMetadata {
@@ -42,6 +42,7 @@ function readResult(result: Record<string, unknown>): ScenarioResult {
     detail: isKnown ? (text(result.detail) ?? "") : "This report has a verdict this page doesn't know, so no result is shown.",
     txHashes: Array.isArray(result.txHashes) ? result.txHashes.filter((hash) => typeof hash === "string") : [],
     durationMs: typeof result.durationMs === "number" ? result.durationMs : 0,
+    ...(isWithdrawal(result.withdrawal) && { withdrawal: result.withdrawal }),
   };
 }
 
@@ -52,6 +53,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isCredit = (value: unknown): value is CustomerCredit =>
   isRecord(value) && [value.customerId, value.expected, value.observed].every((field) => typeof field === "string");
+
+const isStroops = (value: unknown) => typeof value === "string" && /^\d+$/.test(value);
+
+const isWithdrawal = (value: unknown): value is WithdrawalAttempt =>
+  isRecord(value) &&
+  ["paid", "refused", "unclear"].includes(String(value.outcome)) &&
+  [value.requested, value.vaultBefore, value.vaultAfter].every(isStroops) &&
+  [value.reason, value.txHash].every((field) => field === null || typeof field === "string");
 
 /** "29 Dec 2026, 06:00 UTC". Always UTC, so everyone reads the same time. */
 export function formatRunTime(iso: string): string {

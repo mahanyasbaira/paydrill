@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { errorMessage } from "./api.ts";
-import { homePath, parseRoute, runPath, targetUrlProblem } from "./route.ts";
+import { homePath, isSameTarget, parseRoute, runPath, targetUrlProblem } from "./route.ts";
 
 it("round trips run and home addresses", () => {
   expect(parseRoute(runPath("a b/c"), "")).toEqual({ name: "run", runId: "a b/c" });
@@ -20,4 +20,9 @@ it("reads engine error bodies", () => {
   expect(errorMessage({ message: "bad url" })).toBe("bad url");
   expect(errorMessage({ error: { code: 1 } })).toBeNull();
   expect(errorMessage(null)).toBeNull();
+});
+
+it("knows a sample shop again when the engine adds a slash to its address", () => {
+  expect(isSameTarget("http://127.0.0.1:4202/", "http://127.0.0.1:4202")).toBe(true);
+  expect(isSameTarget("http://127.0.0.1:4202", "http://127.0.0.1:4201")).toBe(false);
 });

@@ -9,8 +9,10 @@ import { defaultCase, type Case } from "../src/lib/cases.ts";
 import { copy } from "../src/lib/copy.ts";
 import { formatRunTime } from "../src/lib/report.ts";
 import { countVerdicts, summarizeVerdicts, type ScenarioStatus } from "../src/lib/run-state.ts";
-import { naiveShop, recordings, resultOf, type Recording } from "./recordings.ts";
+import { muxLedger, naiveShop, recordings, type Recording } from "./recordings.ts";
 import { well } from "./film-files.ts";
+import { Addresses } from "./addresses.tsx";
+import { Heist } from "./heist.tsx";
 import { Tray } from "./tray.tsx";
 
 const REPOSITORY = "https://github.com/mahanyasbaira/paydrill";
@@ -48,7 +50,7 @@ export function JudgePage() {
       <main className="page">
         <section id="cases" aria-labelledby="cases-heading">
           <header className="section-header">
-            <h2 id="cases-heading">{recording.report.results.length} ways a deposit can go wrong</h2>
+            <h2 id="cases-heading">{recording.report.results.length} ways to get a deposit wrong</h2>
             <p>
               Recorded {formatRunTime(recording.report.startedAt)} on Stellar testnet, against two sample shops we wrote. Naive Shop has
               mistakes left in on purpose. The shops were paid different amounts, so compare each with its own payments.
@@ -73,6 +75,8 @@ export function JudgePage() {
           />
         </section>
 
+        <Heist shop={shop} onShop={setShop} />
+        <Outside />
         <Addresses open={open} />
         <Connect />
         <Reading recording={recording} />
@@ -108,26 +112,26 @@ function Key() {
   );
 }
 
-function Addresses({ open }: { open: (id: string) => void }) {
-  const passed = resultOf(naiveShop, "w-address")?.verdict === "pass";
+/** One result from a project that isn't ours. A pass here covers these cases and nothing more. */
+function Outside() {
+  const { report, file, fileName } = muxLedger;
   return (
-    <section className="columns" aria-labelledby="addresses-heading">
-      <h2 id="addresses-heading">New addresses, new ways to miss a customer</h2>
+    <section className="columns" aria-labelledby="outside-heading">
+      <h2 id="outside-heading">It works on software we didn't write</h2>
       <div className="prose">
         <p>
-          Protocol 30 gave Stellar contracts W addresses, which carry a customer's id inside the address. Every wallet and payment app that
-          adopts them has to write new code to read it.
+          MuxLedger is open-source invoicing for Stellar, built by someone else. We ran an unchanged copy on our own computer and drilled it
+          on {formatRunTime(report.startedAt)}: {summarizeVerdicts(countVerdicts(report.results.map((result) => ({ result }))))}.
         </p>
         <p>
-          {passed && "Naive Shop gets the simple case right. "}Pay two customers in one transaction, and it credits only the first.
+          The skipped cases need classic account addresses, which it doesn't have, or withdrawals, which we didn't connect. It handled every
+          case it supports. That isn't a security audit.
         </p>
         <div className="actions">
-          <button type="button" className="button button-gray" onClick={() => open("w-address")}>
-            Open the W address case
-          </button>
-          <button type="button" className="button button-gray" onClick={() => open("two-customers-one-transaction")}>
-            Open the two customer case
-          </button>
+          <a className="button button-gray" href={file} download={fileName}>
+            <IconDownload size={18} stroke={1.75} aria-hidden />
+            Download the MuxLedger report
+          </a>
         </div>
       </div>
     </section>
@@ -142,20 +146,20 @@ function Connect() {
       <h2 id="connect-heading">Two endpoints, then decide whether to ship</h2>
       <div className="prose">
         <p>Add these to a testnet copy of your system. Leave out any address you don't support, and those cases are skipped.</p>
-        <dl className="list endpoints">
-          <div>
-            <dt>
-              <code>POST /drill/customers</code>
-            </dt>
-            <dd>Creates a customer and returns their deposit addresses</dd>
-          </div>
-          <div>
-            <dt>
-              <code>GET /drill/customers/:id/balance</code>
-            </dt>
-            <dd>Returns what your system has credited them so far</dd>
-          </div>
-        </dl>
+        <Exchange
+          request="POST /drill/customers"
+          about="Creates a customer and returns their deposit addresses."
+          body={`{ "customerId": "drill-1" }`}
+          answer={`{ "w": "W…", "m": "M…",
+  "g": { "address": "G…", "memoId": "42" },
+  "asset": { "contractId": "C…",
+             "code": "USDC", "issuer": "G…" } }`}
+        />
+        <Exchange
+          request="GET /drill/customers/drill-1/balance"
+          about="Returns what your system has credited them so far."
+          answer={`{ "creditedStroops": "15028318" }`}
+        />
         <div className="command">
           <code>{COMMAND}</code>
           <button type="button" className="icon-button" aria-label="Copy the command" onClick={() => copy(COMMAND, "Command copied")}>
@@ -164,6 +168,19 @@ function Connect() {
         </div>
         <p>A mismatch means a customer would have been credited the wrong amount, so fix it before you release.</p>
       </div>
+    </section>
+  );
+}
+
+function Exchange({ request, about, body, answer }: { request: string; about: string; body?: string; answer: string }) {
+  return (
+    <section className="exchange" aria-label={request}>
+      <p>{about}</p>
+      <pre>
+        <strong>{request}</strong>
+        {body && `\n${body}`}
+      </pre>
+      <pre>{answer}</pre>
     </section>
   );
 }

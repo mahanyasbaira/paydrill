@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { EngineInfo } from "../hooks/use-engine-info.ts";
 import { EngineError, startRun } from "../lib/api.ts";
-import { runPath, targetUrlProblem } from "../lib/route.ts";
+import { isSameTarget, runPath, targetUrlProblem } from "../lib/route.ts";
 import { Notice } from "./notice.tsx";
 
 interface StartFormProps {
@@ -59,7 +59,7 @@ export function StartForm({ engine, initialUrl, navigate, onOffline }: StartForm
                 <input
                   type="radio"
                   name="sample-target"
-                  checked={targetUrl.trim() === target.url}
+                  checked={isSameTarget(targetUrl, target.url)}
                   onChange={() => change(target.url)}
                 />
               </label>

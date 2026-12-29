@@ -48,6 +48,14 @@ describe("readReport", () => {
     expect(report.results[0]?.credits).toEqual([]);
   });
 
+  it("drops a withdrawal it can't read instead of guessing a balance", () => {
+    const withdrawal = { outcome: "paid", reason: null, requested: "5", vaultBefore: "5", vaultAfter: "0", txHash: null };
+    const read = (value: unknown) => readReport({ results: [{ ...result, withdrawal: value }] }).results[0]?.withdrawal;
+    expect(read(withdrawal)).toEqual(withdrawal);
+    expect(read({ ...withdrawal, vaultAfter: 0 })).toBeUndefined();
+    expect(read({ ...withdrawal, outcome: "stolen" })).toBeUndefined();
+  });
+
   it.each([null, [], "x", {}, { results: {} }])("rejects %j", (value) => {
     expect(() => readReport(value)).toThrow("isn't a Paydrill report");
   });

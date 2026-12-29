@@ -4,6 +4,7 @@ import { Segmented } from "../src/components/segmented.tsx";
 import { statusDisplay } from "../src/components/status.tsx";
 import { useMediaQuery } from "../src/hooks/use-media-query.ts";
 import { formatStroopCount } from "../src/lib/amount.ts";
+import { FilmClip } from "./film-clip.tsx";
 import { clip, diveFrames, opening, still, wells, type Clip } from "./film-files.ts";
 import { turnBackFrom, type ShopState } from "./film.ts";
 import { carefulShop, naiveShop, recordings, resultOf } from "./recordings.ts";
@@ -18,7 +19,7 @@ interface TrayProps {
   onOpen: (id: string) => void;
 }
 
-/** Fifteen recorded cases as fifteen wells. The film is drawn from the reports, and a test holds it to them. */
+/** The recorded deposit cases, one well each. The film is drawn from the reports, and a test holds it to them. */
 export function Tray({ shop, onShop, onOpen }: TrayProps) {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -28,15 +29,12 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
   const layout = isWide ? "wide" : "tall";
   const state: ShopState = shop === carefulShop.name ? "careful" : "naive";
   const [playing, setPlaying] = useState<{ name: Clip; from: number; take: number }>({ name: "arrive", from: 0, take: 0 });
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isOver, setIsOver] = useState(false);
 
   const frames = useMemo(() => diveFrames(layout, state), [layout, state]);
   useDive({ section, canvas, frames, isOn: !isStill });
 
   const recording = recordings.find(({ name }) => name === shop) ?? naiveShop;
   const credit = resultOf(recording, LEAD)?.credits[0];
-  const sources = clip(layout, playing.name);
 
   // Changing shops halfway through a change turns back from where it got to.
   const lastState = useRef(state);
@@ -49,47 +47,26 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
     setPlaying(({ take }) => ({ name: state === "careful" ? "repair" : "undo", from, take: take + 1 }));
   }, [state, playing.name]);
 
-  useEffect(() => {
-    const clipNow = video.current;
-    if (!clipNow || isStill) return;
-    clipNow.currentTime = playing.from;
-    // Saving power can refuse to play. The still is already there.
-    clipNow.play().catch(() => setIsOver(true));
-    const tooSlow = window.setTimeout(() => clipNow.currentTime === playing.from && setIsOver(true), 5000);
-    return () => window.clearTimeout(tooSlow);
-  }, [playing, isStill, layout]);
-
-  const replay = () => {
-    window.scrollTo({ top: 0 });
-    setPlaying(({ take }) => ({ name: state === "careful" ? "repair" : "arrive", from: 0, take: take + 1 }));
-  };
-
-  const isOpening = !isStill && !isPlaying && !isOver && playing.name === "arrive";
+  const replay = () => setPlaying(({ take }) => ({ name: state === "careful" ? "repair" : "arrive", from: 0, take: take + 1 }));
+  const before = playing.name === "arrive" ? opening(layout) : still(layout, playing.name === "repair" ? "naive" : "careful");
 
   if (!credit) return null;
   return (
     <section ref={section} className="tray" data-still={isStill || undefined} aria-label="The recorded run">
-      <div className="stage" onPointerMove={isStill ? undefined : moveLight}>
+      <p className="visually-hidden" role="status">
+        The asset’s issuer paid {formatStroopCount(credit.expected)} stroops. {shop} credited {formatStroopCount(credit.observed)}.
+      </p>
+      <div className="stage dark-stage" onPointerMove={isStill ? undefined : moveLight}>
         <div className="film" data-layout={layout}>
-          <img src={isOpening ? opening(layout) : still(layout, state)} alt="" fetchPriority="high" />
-          {!isStill && (
-            <video
-              key={`${layout} ${playing.name} ${playing.take}`}
-              ref={video}
-              muted
-              playsInline
-              preload="auto"
-              data-on={isPlaying || undefined}
-              onPlaying={() => setIsPlaying(true)}
-              onEnded={() => setIsOver(true)}
-              aria-hidden
-              tabIndex={-1}
-            >
-              {sources.map(({ src, type }) => (
-                <source key={src} src={src} type={type} />
-              ))}
-            </video>
-          )}
+          <FilmClip
+            key={`${layout} ${playing.name} ${playing.take}`}
+            sources={clip(layout, playing.name)}
+            before={before}
+            after={still(layout, state)}
+            from={playing.from}
+            isStill={isStill}
+            video={video}
+          />
           <canvas ref={canvas} aria-hidden />
           <div className="lamp" aria-hidden />
           <div className="wells" aria-hidden>
@@ -133,9 +110,6 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
         </div>
 
         <div className="landing">
-          <p className="visually-hidden" role="status">
-            The asset’s issuer paid {formatStroopCount(credit.expected)} stroops. {shop} credited {formatStroopCount(credit.observed)}.
-          </p>
           <dl aria-hidden>
             <div>
               <dt>The asset’s issuer paid</dt>

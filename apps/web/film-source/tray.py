@@ -21,7 +21,7 @@ args = argparse.ArgumentParser()
 args.add_argument("--font", required=True)
 args.add_argument("--out", required=True)
 args.add_argument("--layout", choices=["wide", "tall"], default="wide")
-args.add_argument("--film", choices=["arrive", "repair", "dive-naive", "dive-careful", "still-naive", "still-careful"], default="still-naive")
+args.add_argument("--film", choices=["arrive", "repair", "dive-naive", "dive-careful", "heist-naive", "heist-careful", "still-naive", "still-careful"], default="still-naive")
 args.add_argument("--samples", type=int, default=128)
 args.add_argument("--scale", type=float, default=1)
 args.add_argument("--device", choices=["GPU", "CPU"], default="GPU")
@@ -368,15 +368,22 @@ def hide_between(thing, first, last):
         thing.keyframe_insert("hide_render", frame=frame)
 
 
+def curves_of(thing):
+    action, slot = thing.animation_data.action, thing.animation_data.action_slot
+    return action.layers[0].strips[0].channelbag(slot).fcurves
+
+
 def lift_out(coin, starts_at, height=10.0, seconds=0.5):
     rest = coin.location.z
-    coin.keyframe_insert("location", frame=0)
+    if not coin.animation_data:
+        coin.keyframe_insert("location", frame=0)
     for step in range(int(seconds * FPS) + 1):
         t = step / FPS / seconds
         coin.location.z = rest + height * t**2.4
         coin.keyframe_insert("location", frame=int(starts_at * FPS) + step)
-    coin.hide_render = False
-    coin.keyframe_insert("hide_render", frame=0)
+    if not coin.animation_data or not any(c.data_path == "hide_render" for c in curves_of(coin)):
+        coin.hide_render = False
+        coin.keyframe_insert("hide_render", frame=0)
     coin.hide_render = True
     coin.keyframe_insert("hide_render", frame=int((starts_at + seconds) * FPS) + 1)
 
@@ -385,7 +392,18 @@ order = sorted(places, key=lambda name: (places[name][0] - places[name][1] * 0.4
 is_arriving = args.film == "arrive"
 is_repairing = args.film == "repair"
 is_careful = args.film in ("still-careful", "dive-careful")
-for index, name in enumerate(order):
+is_heist = args.film.startswith("heist")
+if is_heist:
+    # The tray stands for the vault. One worthless slug goes in, and Naive Shop pays real coins out for it.
+    for index, name in enumerate(name for name in order if name != "issuer-payment"):
+        coin = put(name, coin_mesh)
+        if args.film == "heist-naive":
+            lift_out(coin, 1.7 + index * 0.075, seconds=0.62)
+    slug = put("issuer-payment", slug_mesh)
+    fall(slug, 0.85)
+    if args.film == "heist-careful":
+        lift_out(slug, 1.75)
+for index, name in enumerate([] if is_heist else order):
     lands_at = 0.75 + index * 0.125
     repaired_at = 0.75 + 0.14 * sorted(EMPTY | FAKE | DOUBLE, key=lambda n: places[n][0]).index(name) if name in EMPTY | FAKE | DOUBLE else 0
     if name not in EMPTY | FAKE or is_careful or is_repairing:
@@ -435,7 +453,7 @@ scene.world.use_nodes = True
 scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.02, 0.07, 0.05, 1)
 scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.5
 
-LAST = {"arrive": round(4.4 * FPS), "repair": round(2.3 * FPS), "dive-naive": 89, "dive-careful": 89}.get(args.film, 0)
+LAST = {"arrive": round(4.4 * FPS), "repair": round(2.3 * FPS), "dive-naive": 89, "dive-careful": 89, "heist-naive": round(3.9 * FPS), "heist-careful": round(2.9 * FPS)}.get(args.film, 0)
 
 # Every film starts or ends on the resting view, so the page can cut between them unseen.
 SHOTS = {
@@ -503,6 +521,12 @@ if args.film == "arrive":
         sun.keyframe_insert("rotation_euler", frame=frame)
         window.data.energy = 1500 * (0.3 + 0.7 * smoother(min(t / 0.55, 1)))
         window.data.keyframe_insert("energy", frame=frame)
+elif is_heist:
+    start_eye, start_at = Vector((-2.6, -20.5, 16.5)), Vector((0, 0.5, 0))
+    end_eye, end_at = Vector((0.6, -17.4, 14.4)), Vector((0, -0.3, 0))
+    for frame in range(-1, LAST + 2):
+        eased = smoother(min(max(frame / LAST, 0), 1))
+        aim(start_eye.lerp(end_eye, eased), start_at.lerp(end_at, eased), rest_sharp, frame)
 elif args.film.startswith("dive"):
     well_eye, well_at = map(Vector, shot["well"])
     between = rest_eye.lerp(well_eye, 0.5) + Vector((0, 1.5, 3.0))
@@ -518,7 +542,7 @@ render.threads_mode, render.threads = "FIXED", 3
 render.resolution_x, render.resolution_y = size
 render.resolution_percentage = round(args.scale * 100)
 render.image_settings.file_format = "PNG"
-render.use_motion_blur = args.film in ("arrive", "repair")
+render.use_motion_blur = is_heist or args.film in ("arrive", "repair")
 render.motion_blur_shutter = 0.5
 render.use_persistent_data = True
 scene.cycles.samples = args.samples

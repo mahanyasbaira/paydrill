@@ -183,8 +183,10 @@ html {
   pointer-events: none;
 }
 
-.tray[data-away] .opening * {
-  pointer-events: none;
+/* Out of sight is out of reach, for the keyboard too. */
+.tray[data-away] .opening {
+  visibility: hidden;
+  transition: visibility 0s 250ms;
 }
 
 .opening h1 {
@@ -244,23 +246,23 @@ html {
   pointer-events: auto;
 }
 
-.stage .segmented {
+.dark-stage .segmented {
   background: rgb(241 244 236 / 0.14);
   backdrop-filter: blur(16px);
 }
 
-.stage .segmented button[data-state="on"] {
+.dark-stage .segmented button[data-state="on"] {
   background: var(--on-stage);
   color: #10231a;
 }
 
-.stage .icon-button {
+.dark-stage .icon-button {
   border-radius: 10px;
   background: rgb(241 244 236 / 0.14);
   color: inherit;
 }
 
-.stage .icon-button:hover {
+.dark-stage .icon-button:hover {
   background: rgb(241 244 236 / 0.24);
 }
 
@@ -333,7 +335,18 @@ html {
 .tray[data-still] .stage {
   position: relative;
   height: auto;
-  overflow: visible;
+  padding-top: 100svh;
+}
+
+.tray[data-still] .film {
+  bottom: auto;
+  top: 100svh;
+  translate: -50% -100%;
+}
+
+.tray[data-still] .opening {
+  height: 100svh;
+  align-content: start;
 }
 
 @media (min-width: 900px) {
@@ -413,6 +426,101 @@ html {
   }
 }
 
+/* The theft */
+
+.heist {
+  position: relative;
+  display: grid;
+  align-items: center;
+  margin-inline: calc(50% - 50vw);
+  overflow: clip;
+  background: var(--stage);
+  color: var(--on-stage);
+}
+
+.heist-film {
+  position: relative;
+  aspect-ratio: 16 / 10;
+}
+
+.heist-film > :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heist-film > video:not([data-on]) {
+  opacity: 0;
+}
+
+.heist-words {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 20px;
+  padding: 56px clamp(16px, 4vw, 32px) 32px;
+}
+
+.heist-words > p {
+  max-width: 46ch;
+  color: var(--on-stage-soft);
+}
+
+.heist dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 48px;
+}
+
+.heist dt {
+  color: var(--on-stage-soft);
+}
+
+.heist dd {
+  font-size: clamp(2rem, 1.4rem + 1.8vw, 3rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.heist :focus-visible {
+  outline-color: var(--brass);
+}
+
+.heist-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+}
+
+.heist-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--on-stage);
+}
+
+@media (min-width: 960px) {
+  .heist {
+    grid-template-columns: minmax(400px, 4fr) minmax(0, 7fr);
+  }
+
+  .heist-words {
+    padding-left: max(32px, calc(50vw - 548px));
+    padding-right: 0;
+  }
+
+  /* The wall behind the tray fades into the band on every open side. */
+  .heist-film {
+    margin-left: -5%;
+    mask-image: linear-gradient(to right, transparent, #000 20%), linear-gradient(transparent, #000 24%, #000 84%, transparent);
+    mask-composite: intersect;
+  }
+}
+
 /* Reading sections */
 
 .columns {
@@ -430,17 +538,90 @@ html {
   margin-top: 12px;
 }
 
-.endpoints > div,
 .meanings > li {
   padding: 14px 16px;
 }
 
-.endpoints code {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+/* A W address taken apart */
+
+.anatomy {
+  margin: 0;
+  padding: clamp(20px, 4vw, 48px);
+  border-radius: var(--radius-panel);
+  background: var(--stage);
+  color: var(--on-stage);
 }
 
-.endpoints dd {
+.anatomy .address {
+  max-width: none;
+  color: #8fb7a0;
+  font: 400 clamp(1.25rem, 0.8rem + 2.1vw, 2.375rem) / 1.35 var(--mono);
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+
+.anatomy mark {
+  background: none;
+  color: var(--brass);
+}
+
+.anatomy figcaption {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px 48px;
+  margin-top: clamp(20px, 3vw, 36px);
+}
+
+.anatomy figcaption p {
+  color: var(--on-stage-soft);
+}
+
+.anatomy strong {
+  color: #8fb7a0;
+  font-weight: 550;
+}
+
+.anatomy p + p strong {
+  color: var(--brass);
+}
+
+.anatomy-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 48px;
+  margin-top: 24px;
+}
+
+.anatomy-end p {
+  max-width: 52ch;
+}
+
+.exchange {
+  display: grid;
+  gap: 2px;
+}
+
+.exchange p {
+  margin-bottom: 8px;
+}
+
+.exchange pre {
+  overflow-x: auto;
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--grouped);
+  font: 400 0.9375rem/1.55 var(--mono);
+  letter-spacing: 0;
+}
+
+.exchange pre:first-of-type {
+  border-radius: var(--radius-list) var(--radius-list) 4px 4px;
+}
+
+.exchange pre:last-of-type {
+  border-radius: 4px 4px var(--radius-list) var(--radius-list);
   color: var(--muted);
 }
 

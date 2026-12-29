@@ -1,25 +1,27 @@
 import { describe, expect, it } from "vitest";
-import careful from "../../../../docs/evidence/careful-shop-15-scenarios.json";
-import naive from "../../../../docs/evidence/naive-shop-15-scenarios.json";
+import careful from "../../../../docs/evidence/careful-shop-16-scenarios.json";
+import naive from "../../../../docs/evidence/naive-shop-16-scenarios.json";
 import tallWells from "../../judge/film/wells-tall.json";
 import wideWells from "../../judge/film/wells-wide.json";
 import { diveAt, follow, frameAt, loadingOrder, nearestLoaded, scrolledThrough, turnBackFrom, WELLS } from "../../judge/film.ts";
 
-const ids = naive.results.map(({ id }) => id).sort();
+// The heist has a film of its own.
+const deposits = naive.results.filter(({ id }) => id !== "heist");
+const ids = deposits.map(({ id }) => id).sort();
 
 describe("the tray shows what the reports say", () => {
-  it("has one well for every recorded case, in both layouts", () => {
+  it("has one well for every deposit case, in both layouts", () => {
     expect(Object.keys(wideWells).sort()).toEqual(ids);
     expect(Object.keys(tallWells).sort()).toEqual(ids);
   });
 
   it("puts something other than one coin exactly where Naive Shop has a mismatch", () => {
-    const mismatches = naive.results.filter(({ verdict }) => verdict === "fail").map(({ id }) => id);
+    const mismatches = deposits.filter(({ verdict }) => verdict === "fail").map(({ id }) => id);
     expect(Object.keys(WELLS).sort()).toEqual(mismatches.sort());
   });
 
   it("matches each kind of mistake to the recorded amounts", () => {
-    for (const { id, credits } of naive.results) {
+    for (const { id, credits } of deposits) {
       const kind = WELLS[id];
       if (!kind) continue;
       const wrong = credits.filter(({ expected, observed }) => expected !== observed);
@@ -44,6 +46,20 @@ describe("changing shops halfway", () => {
   it("starts from the beginning when the clip hasn't loaded", () => {
     expect(turnBackFrom(0, NaN)).toBe(0);
     expect(turnBackFrom(0, Infinity)).toBe(0);
+  });
+});
+
+describe("the heist film shows what the ledger says", () => {
+  const vaultOf = (report: typeof naive | typeof careful) => report.results.find(({ id }) => id === "heist")?.withdrawal;
+
+  it("empties Naive Shop's vault", () => {
+    expect(vaultOf(naive)).toMatchObject({ outcome: "paid", vaultAfter: "0" });
+  });
+
+  it("leaves Careful Shop's vault as it was", () => {
+    const vault = vaultOf(careful);
+    expect(vault?.outcome).toBe("refused");
+    expect(vault?.vaultAfter).toBe(vault?.vaultBefore);
   });
 });
 
