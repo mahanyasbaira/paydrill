@@ -11,7 +11,7 @@ const settingsIn = (text: string) => [...new Set(text.match(/PAYDRILL_[A-Z]+(?:_
 
 /** The names setup really writes. Each sample shop's three are built from its name. */
 const saved = (() => {
-  const [, block] = /saveEnv\(\{([\s\S]*?)\n  \}\);/.exec(read("packages/engine/src/setup/setup.ts"))!;
+  const [, block] = /saveEnv\(path, \{([\s\S]*?)\n  \}\);/.exec(read("packages/engine/src/setup/setup.ts"))!;
   const perShop = [...block!.matchAll(/PAYDRILL_\$\{name\}_([A-Z]+)/g)].map(([, field]) => field);
   const shops = ["CAREFUL", "NAIVE"].flatMap((shop) => perShop.map((field) => `PAYDRILL_${shop}_${field}`));
   return [...settingsIn(block!), ...shops].sort();
