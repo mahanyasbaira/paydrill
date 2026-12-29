@@ -18,16 +18,28 @@ export interface ScenarioOutcome {
   /** One sentence on what was sent. */
   sent: string;
   expected: Expectation[];
+  /** Tried once the balances have settled. */
+  withdrawal?: WithdrawalPlan;
+}
+
+export interface WithdrawalPlan {
+  customerId: string;
+  vault: string;
+  amount: bigint;
 }
 
 export interface ScenarioContext {
   payments: Payments;
   /** Registers a fresh customer with the target and records their starting balance. */
   newCustomer(): Promise<TargetCustomer>;
+  /** How much of the drill asset the ledger says an address holds. */
+  balanceOf(address: string): Promise<bigint>;
 }
 
 /** Sends real payments and says what should happen. It never decides the verdict. */
 export interface Scenario extends ScenarioInfo {
+  /** Runs after the others, because their deposits would change the balance it measures. */
+  alone?: true;
   run(context: ScenarioContext): Promise<ScenarioOutcome>;
 }
 

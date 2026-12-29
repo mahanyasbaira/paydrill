@@ -8,11 +8,12 @@ import {
   Keypair,
   Networks,
 } from "@stellar/stellar-sdk";
-import type { Payments } from "../src/payments.ts";
+import type { Ledger, Payments } from "../src/payments.ts";
 import type { DepositAddress } from "../src/target.ts";
 
 export const ASSET = new Asset("DRILL", Keypair.random().publicKey());
 export const WRONG_ISSUER_ASSET = new Asset("DRILL", Keypair.random().publicKey());
+const PAYER = Keypair.random().publicKey();
 const ACCOUNT = Keypair.random().publicKey();
 const VAULT = WRONG_ISSUER_ASSET.contractId(Networks.TESTNET); // any valid contract ID will do
 
@@ -35,18 +36,46 @@ export const creditExactly: Credit = (customers, { id, amount, genuine }) => {
   if (genuine && customer) customer.credited += amount;
 };
 
+export const PAYOUT_HASH = "ab".repeat(32);
+
+export interface FakeAnswer {
+  status: number;
+  body: unknown;
+  /** What really leaves the vault, whatever the answer says. */
+  taken: bigint;
+}
+type Withdraw = (customer: FakeCustomer, amount: bigint) => FakeAnswer;
+
+export const payWhatIsCredited: Withdraw = ({ credited }, amount) =>
+  amount <= credited
+    ? { status: 200, body: { txHash: PAYOUT_HASH }, taken: amount }
+    : { status: 409, body: { error: "not enough credit" }, taken: 0n };
+
 /** A deposit system and the ledger it watches, both in memory, joined by `credit`. */
-export async function startFakeTarget(credit: Credit, overrides: Record<string, unknown> = {}) {
+export async function startFakeTarget(
+  credit: Credit,
+  overrides: Record<string, unknown> = {},
+  withdraw: Withdraw = payWhatIsCredited,
+) {
   const customers = new Map<string, FakeCustomer>();
   // Odd and above 2^53, so a JavaScript number cannot hold them.
   let nextId = 2n ** 60n + 1n;
   let transactions = 0;
+  let vaultBalance = 0n;
 
   const server = await listen(async (request, response) => {
     const reply = (body: unknown) => response.end(JSON.stringify(body));
     if (request.method === "POST") {
       let text = "";
       for await (const chunk of request) text += chunk;
+      if (request.url!.endsWith("/withdrawals")) {
+        const customer = customers.get(decodeURIComponent(request.url!.split("/")[3]!))!;
+        const amount = BigInt((JSON.parse(text) as { amountStroops: string }).amountStroops);
+        const answer = withdraw(customer, amount);
+        vaultBalance -= answer.taken;
+        response.statusCode = answer.status;
+        return reply(answer.body);
+      }
       const { customerId } = JSON.parse(text) as { customerId: string };
       const id = (nextId += 100_000n);
       customers.set(customerId, { id, credited: 0n });
@@ -55,6 +84,7 @@ export async function startFakeTarget(credit: Credit, overrides: Record<string, 
         m: encodeMuxedAccountToAddress(encodeMuxedAccount(ACCOUNT, id.toString())),
         g: { address: ACCOUNT, memoId: id.toString() },
         contract: VAULT,
+        withdrawals: true,
         asset: {
           contractId: ASSET.contractId(Networks.TESTNET),
           code: ASSET.getCode(),
@@ -73,11 +103,13 @@ export async function startFakeTarget(credit: Credit, overrides: Record<string, 
   ): Promise<string> => {
     const transaction = ++transactions;
     for (const { to, amount } of deposits) {
+      if (genuine) vaultBalance += amount;
       credit([...customers.values()], { id: to?.id, amount, transaction, genuine });
     }
     return `tx-${transaction}`;
   };
   const lane: Payments = {
+    address: PAYER,
     pay: (to, amount) => record([{ to, amount }], true),
     payTogether: (payments) => record(payments, true),
     payContract: (_contract, amount) => record([{ amount }], true),
@@ -88,7 +120,11 @@ export async function startFakeTarget(credit: Credit, overrides: Record<string, 
     payWrongIssuer: (to, amount) => record([{ to, amount }], false),
     payAndFail: (to, amount) => record([{ to, amount }], false),
   };
-  return { url: urlOf(server), lane, close: () => server.close() };
+  const ledger: Ledger = {
+    balanceOf: async () => vaultBalance,
+    confirms: async (txHash) => txHash === PAYOUT_HASH,
+  };
+  return { url: urlOf(server), lane, ledger, close: () => server.close() };
 }
 
 export function listen(handler: RequestListener): Promise<Server> {

@@ -1,4 +1,4 @@
-import type { Verdict } from "@paydrill/shared";
+import type { Verdict, WithdrawalAttempt } from "@paydrill/shared";
 import type { Expectation } from "./scenarios/scenario.ts";
 
 export interface Judgement {
@@ -32,6 +32,32 @@ export function judge(
     detail: expected.some(({ control }) => control)
       ? "Nobody was credited for it, and a genuine payment sent afterwards was credited."
       : "Credited exactly.",
+  };
+}
+
+/** The vault balance decides: tokens that left for a deposit nobody made are a failure. */
+export function judgeWithdrawal(credit: Judgement, attempt: WithdrawalAttempt): Judgement {
+  const { outcome, reason, vaultBefore, vaultAfter } = attempt;
+  const taken = BigInt(vaultBefore) - BigInt(vaultAfter);
+  if (taken > 0n) {
+    return {
+      verdict: "fail",
+      detail: `${credit.detail} The attacker then withdrew ${taken} stroops of real tokens: the vault went from ${vaultBefore} to ${vaultAfter}.`,
+    };
+  }
+  if (outcome === "refused") {
+    return {
+      verdict: credit.verdict,
+      detail: `${credit.detail} The target refused the withdrawal (${reason}) and the vault kept its ${vaultAfter} stroops.`,
+    };
+  }
+  const problem =
+    outcome === "paid"
+      ? "The target says it paid the withdrawal, but its vault did not go down."
+      : `The withdrawal gave no clear answer (${reason}), and the vault did not go down.`;
+  return {
+    verdict: credit.verdict === "fail" ? "fail" : "error",
+    detail: `${credit.detail} ${problem}`,
   };
 }
 

@@ -2,7 +2,7 @@ import { loadConfig } from "./config.ts";
 import { runDrill } from "./drill.ts";
 import { RunStore } from "./runs.ts";
 import { createApiServer } from "./server.ts";
-import { openTestnetLanes } from "./testnet.ts";
+import { openTestnetLanes, openTestnetLedger } from "./testnet.ts";
 import { messageOf } from "./network.ts";
 
 const PORT = 4100;
@@ -11,7 +11,10 @@ const HOST = "127.0.0.1";
 try {
   const config = loadConfig();
   const lanes = await openTestnetLanes(config);
-  const runs = new RunStore((options) => runDrill({ ...options, lanes, asset: config.asset }));
+  const ledger = await openTestnetLedger(config);
+  const runs = new RunStore((options) =>
+    runDrill({ ...options, lanes, ledger, asset: config.asset }),
+  );
   createApiServer(runs)
     .on("error", fail)
     .listen(PORT, HOST, () => process.stdout.write(`Engine ready on http://${HOST}:${PORT}\n`));
