@@ -96,7 +96,7 @@ Leave out any address or option you don't support. The cases that need it are sk
 **Accept the drill's test asset first.** `pnpm setup:testnet` creates it and saves its code and issuer in `.env` as `PAYDRILL_ASSET_CODE` and `PAYDRILL_ASSET_ISSUER`. Your `asset` answer also needs its contract ID, which follows from those two:
 
 ```sh
-pnpm -s --filter @paydrill/engine exec node --env-file=../../.env -p 'const { Asset, Networks } = require("@stellar/stellar-sdk"); new Asset(process.env.PAYDRILL_ASSET_CODE, process.env.PAYDRILL_ASSET_ISSUER).contractId(Networks.TESTNET)'
+pnpm -s --filter @paydrill/engine exec node -p 'process.loadEnvFile("../../.env"); const { Asset, Networks } = require("@stellar/stellar-sdk"); new Asset(process.env.PAYDRILL_ASSET_CODE, process.env.PAYDRILL_ASSET_ISSUER).contractId(Networks.TESTNET)'
 ```
 
 If you offer an `m` or `g` address, that classic account needs a trustline to the asset before it can be paid. A `w` or `contract` address doesn't.

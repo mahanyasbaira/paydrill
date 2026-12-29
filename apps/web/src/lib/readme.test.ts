@@ -1,4 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const root = new URL("../../../../", import.meta.url);
@@ -56,4 +59,19 @@ test("the results table matches the reports it links to", () => {
 test("the adapter listens on the port the README drills", () => {
   const [, port] = /process\.env\.PORT \?\? (\d+)/.exec(read("docs/adapter-example.mjs"))!;
   expect(readme).toContain(`pnpm drill --target http://127.0.0.1:${port}`);
+});
+
+test("the README's command turns the saved asset into its contract ID", () => {
+  const [, script] = /exec node -p '([^']+contractId[^']+)'/.exec(readme)!;
+  // The asset of the saved reports, in a folder as deep as the real one. No real .env is read.
+  const [code, issuer] = JSON.parse(read("docs/evidence/careful-shop-matched.json")).metadata.asset.split(":");
+  const engine = fileURLToPath(new URL("packages/engine/", root));
+  const folder = mkdtempSync(join(engine, "node_modules", ".readme-"));
+  try {
+    writeFileSync(join(folder, ".env"), `PAYDRILL_ASSET_CODE="${code}"\nPAYDRILL_ASSET_ISSUER="${issuer}"\n`);
+    const id = execFileSync(process.execPath, ["-p", script!.replace("../../.env", ".env")], { cwd: folder, encoding: "utf8", env: { PATH: process.env.PATH } });
+    expect(id.trim()).toBe("CBSCFLL6IJVHIC2C7V5MLVN6GEN27BHDWWIEJI4ICM7G5QYM73NYZUWV");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
