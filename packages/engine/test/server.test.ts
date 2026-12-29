@@ -45,7 +45,7 @@ const startRun = (headers: Record<string, string> = {}, body = '{"targetUrl":"ht
   });
 
 test("lists the scenarios and labels both targets as samples", async () => {
-  expect(await (await fetch(`${url}/api/scenarios`)).json()).toHaveLength(15);
+  expect(await (await fetch(`${url}/api/scenarios`)).json()).toHaveLength(16);
   const targets = (await (await fetch(`${url}/api/targets`)).json()) as { description: string }[];
   expect(targets).toHaveLength(2);
   for (const { description } of targets) expect(description).toContain("sample shop we wrote");

@@ -2,8 +2,10 @@
 import {
   CustomerList,
   loadShopConfig,
+  loadVaultAdmin,
   serveDrillProtocol,
   transferTopics,
+  vaultPayOut,
   watchEvents,
 } from "@paydrill/shop-kit";
 import { NaiveLedger } from "./credit.ts";
@@ -21,6 +23,7 @@ await watchEvents(
   (event) => ledger.handle(event),
   (error) => process.stderr.write(`Could not read events, will retry: ${error}\n`),
 );
-serveDrillProtocol(customers, config).listen(PORT, "127.0.0.1", () =>
+const payOut = vaultPayOut(config, loadVaultAdmin("NAIVE"));
+serveDrillProtocol(customers, config, payOut).listen(PORT, "127.0.0.1", () =>
   process.stdout.write(`Naive Shop (sample) ready on http://127.0.0.1:${PORT}\n`),
 );

@@ -14,6 +14,27 @@ export interface CustomerCredit {
   observed: string;
 }
 
+/** An attempt to turn credit into real tokens. Amounts are decimal strings in stroops. */
+export interface WithdrawalAttempt {
+  /**
+   * What the target answered. "unclear" means an error or no answer, so only the
+   * vault balances say what happened.
+   */
+  outcome: "paid" | "refused" | "unclear";
+  /** The target's own words when it did not pay. Untrusted text. */
+  reason: string | null;
+  requested: string;
+  /** The account that asked for the money. */
+  to: string;
+  /** The contract holding the target's deposits. */
+  vault: string;
+  /** Both read from the ledger, never from the target. */
+  vaultBefore: string;
+  vaultAfter: string;
+  /** The payout, once the ledger confirmed it. Also listed in the scenario's txHashes. */
+  txHash: string | null;
+}
+
 export interface ScenarioResult extends ScenarioInfo {
   verdict: Verdict;
   credits: CustomerCredit[];
@@ -22,6 +43,8 @@ export interface ScenarioResult extends ScenarioInfo {
   /** Real testnet transaction hashes, never placeholders. */
   txHashes: string[];
   durationMs: number;
+  /** Only on scenarios that go on to withdraw what was credited. */
+  withdrawal?: WithdrawalAttempt;
 }
 
 export interface DrillReport {

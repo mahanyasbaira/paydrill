@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DrillEvent, DrillReport, ScenarioResult } from "@paydrill/shared";
 import type { Asset } from "@stellar/stellar-sdk";
 import { messageOf, sleep } from "./network.ts";
-import type { Payments } from "./payments.ts";
+import type { Ledger, Payments } from "./payments.ts";
 import { describeScenario, SCENARIOS } from "./scenarios/index.ts";
 import {
   ScenarioSkipped,
@@ -11,7 +11,8 @@ import {
   type ScenarioContext,
 } from "./scenarios/scenario.ts";
 import { parseTargetUrl, TargetClient, TargetError } from "./target.ts";
-import { judge } from "./verdict.ts";
+import { judge, judgeWithdrawal } from "./verdict.ts";
+import { attemptWithdrawal } from "./withdrawal.ts";
 
 export interface Timing {
   pollMs: number;
@@ -31,6 +32,7 @@ export interface DrillOptions {
   targetUrl: string;
   /** Scenario n uses lane n, so scenarios never wait for each other's account. */
   lanes: Payments[];
+  ledger: Ledger;
   asset: Asset;
   runId?: string;
   timing?: Timing;
@@ -42,6 +44,7 @@ export interface DrillOptions {
 export async function runDrill({
   targetUrl,
   lanes,
+  ledger,
   asset,
   runId = randomUUID(),
   timing = DEFAULT_TIMING,
@@ -58,21 +61,23 @@ export async function runDrill({
     url = parseTargetUrl(targetUrl).href;
     const target = new TargetClient(targetUrl);
     await checkTarget(target, `drill-${runId}-check`, asset);
-    results = await Promise.all(
-      scenarios.map(async (scenario, index) => {
-        onEvent({ type: "scenario-started", scenarioId: scenario.id });
-        const result = await runScenario(scenario, {
-          target,
-          lane: lanes[index % lanes.length]!,
-          customerPrefix: `drill-${runId.slice(0, 8)}-${scenario.id}`,
-          timing,
-          onPayment: (txHash) =>
-            onEvent({ type: "payment-sent", scenarioId: scenario.id, txHash }),
-        });
-        onEvent({ type: "scenario-finished", result });
-        return result;
-      }),
-    );
+    const run = async (scenario: Scenario): Promise<ScenarioResult> => {
+      onEvent({ type: "scenario-started", scenarioId: scenario.id });
+      const result = await runScenario(scenario, {
+        target,
+        lane: lanes[scenarios.indexOf(scenario) % lanes.length]!,
+        ledger,
+        customerPrefix: `drill-${runId.slice(0, 8)}-${scenario.id}`,
+        timing,
+        onPayment: (txHash) => onEvent({ type: "payment-sent", scenarioId: scenario.id, txHash }),
+      });
+      onEvent({ type: "scenario-finished", result });
+      return result;
+    };
+    results = await Promise.all(scenarios.filter(({ alone }) => !alone).map(run));
+    for (const scenario of scenarios.filter(({ alone }) => alone)) {
+      results.push(await run(scenario));
+    }
   } catch (error) {
     onEvent({ type: "run-failed", message: messageOf(error) });
     throw error;
@@ -104,13 +109,14 @@ async function checkTarget(target: TargetClient, customerId: string, asset: Asse
 interface ScenarioOptions {
   target: TargetClient;
   lane: Payments;
+  ledger: Ledger;
   customerPrefix: string;
   timing: Timing;
   onPayment: (txHash: string) => void;
 }
 
 async function runScenario(scenario: Scenario, options: ScenarioOptions): Promise<ScenarioResult> {
-  const { target, lane, customerPrefix, timing, onPayment } = options;
+  const { target, lane, ledger, customerPrefix, timing, onPayment } = options;
   const startedAt = Date.now();
   const txHashes: string[] = [];
   const baselines = new Map<string, bigint>();
@@ -118,6 +124,7 @@ async function runScenario(scenario: Scenario, options: ScenarioOptions): Promis
     verdict: ScenarioResult["verdict"],
     detail: string,
     credits: ScenarioResult["credits"] = [],
+    withdrawal?: ScenarioResult["withdrawal"],
   ): ScenarioResult => ({
     ...describeScenario(scenario),
     verdict,
@@ -125,6 +132,7 @@ async function runScenario(scenario: Scenario, options: ScenarioOptions): Promis
     detail,
     txHashes,
     durationMs: Date.now() - startedAt,
+    ...(withdrawal && { withdrawal }),
   });
 
   const context: ScenarioContext = {
@@ -137,18 +145,29 @@ async function runScenario(scenario: Scenario, options: ScenarioOptions): Promis
       baselines.set(customer.customerId, await target.creditedStroops(customer.customerId));
       return customer;
     },
+    balanceOf: (address) => ledger.balanceOf(address),
   };
 
   try {
-    const { sent, expected } = await scenario.run(context);
+    const { sent, expected, withdrawal: plan } = await scenario.run(context);
     const observed = await watchBalances(target, expected, baselines, timing);
-    const { verdict, detail } = judge(expected, observed, timing.creditDeadlineMs / 1000);
+    const judgement = judge(expected, observed, timing.creditDeadlineMs / 1000);
     const credits = expected.map(({ customerId, amount }) => ({
       customerId,
       expected: amount.toString(),
       observed: observed.get(customerId)!.toString(),
     }));
-    return finish(verdict, `${sent} ${detail}`, credits);
+    // If the target never saw the control payment, a refusal would prove nothing.
+    if (!plan || judgement.verdict === "error") {
+      return finish(judgement.verdict, `${sent} ${judgement.detail}`, credits);
+    }
+    const withdrawal = await attemptWithdrawal(plan, { target, ledger, to: lane.address, timing });
+    if (withdrawal.txHash) {
+      txHashes.push(withdrawal.txHash);
+      onPayment(withdrawal.txHash);
+    }
+    const { verdict, detail } = judgeWithdrawal(judgement, withdrawal);
+    return finish(verdict, `${sent} ${detail}`, credits, withdrawal);
   } catch (error) {
     if (error instanceof ScenarioSkipped) return finish("skipped", error.message);
     return finish("error", messageOf(error));
@@ -209,6 +228,7 @@ function recordHashes(payments: Payments, record: (txHash: string) => void): Pay
       return txHash;
     };
   return {
+    address: payments.address,
     pay: recorded(payments.pay.bind(payments)),
     payTogether: recorded(payments.payTogether.bind(payments)),
     payContract: recorded(payments.payContract.bind(payments)),
