@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { DrillEvent, DrillReport } from "@paydrill/shared";
+import type { DrillEvent, DrillReport, ScenarioResult } from "@paydrill/shared";
 import type { DrillOptions } from "./drill.ts";
 
 const MAX_RUNS_KEPT = 50;
@@ -70,7 +70,7 @@ export class RunStore {
   private record(run: Run, event: DrillEvent): void {
     run.events.push(event);
     if (event.type === "scenario-finished") {
-      run.report = { ...run.report, results: [...run.report.results, event.result] };
+      run.report = { ...run.report, results: withResult(run.report.results, event.result) };
     } else if (event.type === "run-finished") {
       run.report = event.report;
     } else if (event.type === "run-failed") {
@@ -87,6 +87,13 @@ export class RunStore {
       if (!run.active) this.runs.delete(runId);
     }
   }
+}
+
+/** A case can be sent twice, first as a provisional result. The newest one counts. */
+function withResult(results: ScenarioResult[], result: ScenarioResult): ScenarioResult[] {
+  return results.some(({ id }) => id === result.id)
+    ? results.map((known) => (known.id === result.id ? result : known))
+    : [...results, result];
 }
 
 export const isLast = (event: DrillEvent) =>

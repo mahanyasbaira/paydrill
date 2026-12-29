@@ -43,8 +43,8 @@ export interface Scenario extends ScenarioInfo {
   /** Runs after the others, because their deposits would change the balance it measures. */
   alone?: true;
   /**
-   * Sends money that belongs to no customer. Its result waits until everyone's
-   * balance has been read again, in case the target gave the money to someone else.
+   * Sends money that belongs to no customer. Its result waits for the last
+   * read of everyone's balance, in case the target gave the money to someone else.
    */
   unassigned?: true;
   run(context: ScenarioContext): Promise<ScenarioOutcome>;

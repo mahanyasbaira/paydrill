@@ -5,6 +5,7 @@ export const heist: Scenario = {
   title: "Heist: withdraw a deposit that never happened",
   why: "A wrong balance becomes a real loss when the attacker cashes it out. One forged deposit can empty the vault that holds every customer's money.",
   alone: true,
+  unassigned: true,
   async run({ payments, newCustomer, nextAmount, balanceOf }) {
     const attacker = await newCustomer();
     if (!attacker.withdrawals) {

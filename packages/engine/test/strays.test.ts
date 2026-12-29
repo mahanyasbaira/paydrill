@@ -48,7 +48,9 @@ test("traces it even when their own payment is missing", () => {
 
 test("traces money that landed before their first balance was read", () => {
   const early = ann({ customers: new Map([["ann", 1003n]]) });
-  expect(strays(1003n + 31n, early)).toEqual([{ customerId: "ann", from: "no-id", amount: 1003n }]);
+  expect(strays(1003n + 31n, early)).toEqual([
+    { customerId: "ann", from: "no-id", amount: 1003n, isEarly: true },
+  ]);
 });
 
 test("a starting balance the target gives everyone is not a stray deposit", () => {
@@ -79,7 +81,7 @@ const verdictsWhenAnnHas = (balance: bigint, first: ScenarioResult["verdict"] = 
   applyStrays(
     [result("no-id", first), result("unknown-id", first), result("w-address", "pass")],
     [noId, unknownId, ann()],
-    new Map([["victim", 0n], ["control", 207n], ["ann", balance]]),
+    strays(balance),
   );
 
 test("only the scenario whose money went astray becomes a mismatch, and it names the customer", () => {

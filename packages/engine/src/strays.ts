@@ -17,15 +17,14 @@ export interface Trail {
 }
 
 /**
- * Compares everyone's final balance with what they were owed, and changes the
- * results of the scenarios whose unassigned money may have gone to someone.
+ * Changes the results of the scenarios whose unassigned money may have gone to
+ * someone. `credits` comes from `findStrays`, with the last read of every balance.
  */
 export function applyStrays(
   results: ScenarioResult[],
   trails: Trail[],
-  balances: ReadonlyMap<string, bigint>,
+  credits: StrayCredit[],
 ): ScenarioResult[] {
-  const credits = findStrays(trails, balances);
   return results.map((result) => {
     const trail = trails.find(({ scenarioId }) => scenarioId === result.id);
     if (!trail?.unassigned) return result;
@@ -60,7 +59,9 @@ export function findStrays(trails: Trail[], balances: ReadonlyMap<string, bigint
         deposits.map((deposit) => ({ customerId, ...deposit }));
 
       // Money can land after a customer is registered but before their first balance is read.
-      const early = credit(trace(start, new Set([0n])) ?? []);
+      const early = credit(trace(start, new Set([0n])) ?? []).map(
+        (stray): StrayCredit => ({ ...stray, isEarly: true }),
+      );
 
       const got = balances.get(customerId)! - start;
       const owed = trail.owed.get(customerId);

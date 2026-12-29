@@ -1,4 +1,4 @@
-import type { Verdict, WithdrawalAttempt } from "@paydrill/shared";
+import type { ScenarioResult, Verdict, WithdrawalAttempt } from "@paydrill/shared";
 import type { Expectation } from "./scenarios/scenario.ts";
 
 export interface Judgement {
@@ -10,7 +10,8 @@ export interface Judgement {
 export function judge(
   expected: Expectation[],
   observed: ReadonlyMap<string, bigint>,
-  deadlineSeconds: number,
+  /** How long after the payment the balances were read. */
+  seconds: number,
 ): Judgement {
   const wrong = expected
     .map((expectation) => ({ ...expectation, got: observed.get(expectation.customerId) ?? 0n }))
@@ -24,7 +25,7 @@ export function judge(
   if (wrong.length > 0) {
     return {
       verdict: "error",
-      detail: `Nobody was wrongly credited, but the target also ignored our genuine control payment for ${deadlineSeconds} s. It may not be reading payments at all, so this proves nothing.`,
+      detail: `Nobody was wrongly credited, but the target also ignored our genuine control payment for ${seconds} s. It may not be reading payments at all, so this proves nothing.`,
     };
   }
   return {
@@ -67,6 +68,8 @@ export interface StrayCredit {
   /** The scenario that sent it, or null when the amount matches no payment. */
   from: string | null;
   amount: bigint;
+  /** It was already there when we first read their balance, so their growth doesn't include it. */
+  isEarly?: true;
 }
 
 /** Judges a scenario again once every customer's balance is known. A result without strays stands. */
@@ -95,16 +98,25 @@ export function judgeStrays(
   return first;
 }
 
-/** Without a last look at every balance, nobody can say that the money went to no one. */
-export function judgeUnread(
-  first: { verdict: Verdict; detail: string },
+/**
+ * Without the last read, a pass can't be trusted and a missing credit may only be late.
+ * Someone with too much, or a vault that went down, is still proof.
+ */
+export function judgeUnread<R extends Pick<ScenarioResult, "verdict" | "detail" | "credits" | "withdrawal">>(
+  result: R,
   sent: string | null,
   reason: string,
-): { verdict: Verdict; detail: string } {
-  if (first.verdict !== "pass") return first;
+): R {
+  const { verdict, credits, withdrawal } = result;
+  if (verdict === "skipped" || verdict === "error") return result;
+  const hasProof =
+    credits.some(({ expected, observed }) => BigInt(observed) > BigInt(expected)) ||
+    (withdrawal && BigInt(withdrawal.vaultAfter) < BigInt(withdrawal.vaultBefore));
+  if (verdict === "fail" && hasProof) return result;
   return {
+    ...result,
     verdict: "error",
-    detail: `${sent ?? ""} We could not read every customer's balance afterwards (${reason}), so someone else may have been credited.`.trim(),
+    detail: `${sent ?? ""} We could not read every customer's balance at the end of the run (${reason}), so this proves nothing.`.trim(),
   };
 }
 
