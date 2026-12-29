@@ -52,7 +52,7 @@ pnpm drill --target http://127.0.0.1:4202
 pnpm -s drill --target http://127.0.0.1:4202 --json > report.json
 ```
 
-It exits with 0 when every case that ran passed, 1 when something didn't match, couldn't be checked or nothing passed, and 2 when the drill couldn't start. That makes it usable in CI. Add `--amount-seed TEXT` to pay the same amounts on every run, so you can compare two versions.
+It exits with 0 when every case that ran passed, 1 when something didn't match, couldn't be checked or nothing passed, and 2 when the drill couldn't start. That makes it usable in CI. Add `--amount-seed TEXT` to pay the same amounts on every run, so you can compare two versions. If your system credits in slow batches, raise the 45 seconds with `--credit-deadline SECONDS`. The right amount that comes late still passes, and the summary counts it, such as "16 passed (1 late)".
 
 ### Settings
 
@@ -189,10 +189,13 @@ Setup also deploys a new `deposit-vault` for each sample shop, so those IDs chan
 
 1. The engine reads each customer's balance, sends the payments and waits for Stellar to record them.
 2. It checks the balance every second, for up to 45 seconds, until everyone has at least what they are owed.
-3. It waits 10 more seconds and reads again, to catch a credit that arrives late or twice.
-4. The case passes only if every watched balance grew by exactly the right amount.
-5. After all the deposit cases, it reads every customer once more. If money that belongs to nobody was credited to a customer from another case, that's a mismatch too.
-6. In the heist, the vault's balance on the ledger decides, not the shop's answer.
+3. It waits 10 more seconds and reads again. That result can still change.
+4. After the last case, it reads every customer once more, and that read decides every credit. A case passes only if each of its customers grew by exactly the right amount. The right amount that came late passes and is marked late.
+5. If money that belongs to nobody was credited to any customer, the case that sent it is a mismatch.
+6. If that last read fails, a pass or a missing credit becomes unavailable. A customer with too much stays a mismatch.
+7. In the heist, the vault's balance on the ledger decides, not the shop's answer.
+
+The recorded runs above were made before steps 4 and 6 worked this way. Most of their cases were decided at step 3, so they can't rule out a second credit that came later.
 
 A transaction link proves what happened on Stellar. The credited amount is what your system says about itself, and Paydrill doesn't read your database.
 
@@ -230,8 +233,7 @@ pnpm --filter @paydrill/web build
 - No outside team has used it yet. We ran it on MuxLedger ourselves, and every mistake shown here is one we planted.
 - Your system has to add the two endpoints and accept the drill's test asset.
 - It watches every customer it created during the run. A wrong credit to one of your other customers would be missed.
-- A credit that takes longer than 45 seconds counts as missing, even if it arrives later.
-- A second credit that arrives after a case has finished isn't caught in the ordinary payment cases, so a pass can miss a late double credit.
+- Anything that changes after the last read isn't in the report. A credit that comes after it counts as missing, and a second credit that comes after it isn't caught.
 - It checks credited balances and one forged withdrawal, not refunds or accounting.
 - It doesn't test what happens when your system restarts partway through a deposit.
 - Run one command line drill at a time. Two at once spend from the same test accounts and break each other's payments.

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { developerCheck } from "./developer-checks.ts";
 import { explorerUrl } from "./explorer.ts";
-import { assetCode, describeTiming, formatRunTime, readReport } from "./report.ts";
+import { assetCode, describeCreditTiming, describeLastRead, describeTiming, formatRunTime, readReport } from "./report.ts";
 import { countVerdicts, summarizeVerdicts } from "./run-state.ts";
 
 const evidenceFolder = new URL("../../../../docs/evidence/", import.meta.url);
@@ -79,5 +79,36 @@ describe("summarizeVerdicts", () => {
     const verdicts = ["pass", "fail", "error", "skipped", "skipped"].map((verdict) => ({ verdict }));
     const counts = countVerdicts(readReport({ results: verdicts }).results.map((result) => ({ result })));
     expect(summarizeVerdicts(counts)).toBe("1 passed, 1 mismatch, 1 unavailable, 2 skipped");
+  });
+});
+
+describe("the last read", () => {
+  const timing = {
+    paidAt: "2026-12-30T01:00:00.000Z",
+    firstSeenAt: "2026-12-30T01:00:06.000Z",
+    readAt: "2026-12-30T01:01:11.000Z",
+    isLastRead: true,
+    isLate: false,
+  };
+  const result = { id: "one", verdict: "pass", timing };
+
+  it("is described only when the report has one", () => {
+    expect(describeLastRead(readReport({ results: [] }))).toContain("can't rule out a late second credit");
+    expect(describeLastRead(readReport({ results: [], metadata: { lastRead: null } }))).toContain("can't rule out");
+    const lastRead = { at: timing.readAt, customers: 31 };
+    expect(describeLastRead(readReport({ results: [], metadata: { lastRead } }))).toContain("all 31 customers again");
+  });
+
+  it("says when a credit was seen, late or never", () => {
+    expect(describeCreditTiming(timing)).toBe("Seen 6 seconds after the payment. This amount was read 71 seconds after the payment.");
+    expect(describeCreditTiming({ ...timing, firstSeenAt: timing.readAt, isLate: true })).toContain("which is late");
+    expect(describeCreditTiming({ ...timing, firstSeenAt: null })).toContain("Never seen in full");
+  });
+
+  it("drops times that aren't times, and never invents them for an old report", () => {
+    expect(readReport({ results: [result] }).results[0]!.timing).toEqual(timing);
+    for (const bad of [undefined, {}, { ...timing, paidAt: "soon" }, { ...timing, isLate: "no" }]) {
+      expect(readReport({ results: [{ ...result, timing: bad }] }).results[0]).not.toHaveProperty("timing");
+    }
   });
 });
