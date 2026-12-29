@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { developerCheck } from "./developer-checks.ts";
 import { explorerUrl } from "./explorer.ts";
-import { formatRunTime, readReport } from "./report.ts";
+import { assetCode, describeTiming, formatRunTime, readReport } from "./report.ts";
 import { countVerdicts, summarizeVerdicts } from "./run-state.ts";
 
 const evidenceFolder = new URL("../../../../docs/evidence/", import.meta.url);
@@ -31,6 +31,19 @@ describe("readReport", () => {
     expect(report.metadata).toEqual({ asset: null, engineCommit: null });
     expect(report.finishedAt).toBeNull();
     expect(formatRunTime(report.startedAt)).toBe("Time not recorded");
+  });
+
+  it("says how long a run waited only when the report does", () => {
+    const observation = { creditDeadlineMs: 300_000, settleMs: 10_000 };
+    expect(describeTiming(readReport({ results: [], metadata: { observation } }))).toContain("up to 300 seconds");
+    for (const metadata of [undefined, {}, { observation: { creditDeadlineMs: "45", settleMs: 10_000 } }]) {
+      expect(describeTiming(readReport({ results: [], metadata }))).toBe("This report doesn't record how long the run waited for a credit.");
+    }
+  });
+
+  it("names the asset only when the report does", () => {
+    expect(assetCode(readReport({ results: [], metadata: { asset: "DRILL:GABC" } }))).toBe("DRILL");
+    expect(assetCode(readReport({ results: [] }))).toBeNull();
   });
 
   it("reads metadata when a newer engine wrote it", () => {

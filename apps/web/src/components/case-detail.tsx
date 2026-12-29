@@ -61,7 +61,7 @@ export function CaseDetail({ item, hideTitle = false }: { item: Case; hideTitle?
         {result && result.credits.length > 0 && (
           <div>
             <dt>Source</dt>
-            <dd>Amounts are in stroops. The credited amount is what the target's own balance endpoint reported.</dd>
+            <dd>Amounts are in stroops, and 10,000,000 stroops make one token. The credit is what the target's own balance endpoint reported.</dd>
           </div>
         )}
       </dl>

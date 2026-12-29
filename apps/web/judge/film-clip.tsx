@@ -19,12 +19,14 @@ interface FilmClipProps {
   cues: readonly Cue[];
   /** Nothing out of view is heard. */
   isInView: () => boolean;
+  /** The pictures didn't load, so there's nothing to look at here. */
+  onMissing?: () => void;
 }
 
 const PATIENCE_MS = 6000;
 
 /** One rendered clip between two stills, so a slow or refused video never leaves a hole. Give it a new key to play it again. */
-export function FilmClip({ sources, before, after, isOn = true, isStill, from = 0, video, cues, isInView }: FilmClipProps) {
+export function FilmClip({ sources, before, after, isOn = true, isStill, from = 0, video, cues, isInView, onMissing }: FilmClipProps) {
   const own = useRef<HTMLVideoElement>(null);
   const player = video ?? own;
   const [phase, setPhase] = useState<Phase>("waiting");
@@ -65,7 +67,16 @@ export function FilmClip({ sources, before, after, isOn = true, isStill, from = 
   return (
     <>
       {/* Decoded with the rest of the frame, so swapping stills never shows the wall behind them. */}
-      <img src={!isStill && phase === "waiting" ? before : after} alt="" decoding="sync" />
+      <img
+        src={!isStill && phase === "waiting" ? before : after}
+        alt=""
+        decoding="sync"
+        onLoad={({ currentTarget }) => (currentTarget.hidden = false)}
+        onError={({ currentTarget }) => {
+          currentTarget.hidden = true;
+          onMissing?.();
+        }}
+      />
       {!isStill && (
         <video
           ref={player}

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { barLengths, compareCredit, describeDifference, formatStroopCount, formatStroops, parseStroops } from "./amount.ts";
+import { describe, expect, it, test } from "vitest";
+import { barLengths, compareCredit, describeDifference, formatStroopCount, formatStroops, formatTokens, parseStroops } from "./amount.ts";
 
 describe("formatStroopCount", () => {
   it.each([
@@ -64,4 +64,15 @@ describe("barLengths", () => {
     expect(barLengths("170141183460469231731687303715884105727", "1")).toEqual([1, 0.01]);
     expect(barLengths("5", "1e2")).toEqual([1, 0]);
   });
+});
+
+test.each([
+  ["19430938", "1.9430938"],
+  ["0", "0"],
+  ["1", "0.0000001"],
+  ["10000000", "1"],
+  ["12345678901234", "1,234,567.8901234"],
+  ["not a number", "not a number"],
+])("%s stroops is exactly %s tokens", (stroops, tokens) => {
+  expect(formatTokens(stroops)).toBe(tokens);
 });

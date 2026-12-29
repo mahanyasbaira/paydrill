@@ -3,7 +3,9 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Po
 import { Segmented } from "../src/components/segmented.tsx";
 import { statusDisplay } from "../src/components/status.tsx";
 import { useMediaQuery } from "../src/hooks/use-media-query.ts";
-import { formatStroopCount } from "../src/lib/amount.ts";
+import { formatStroopCount, formatTokens } from "../src/lib/amount.ts";
+import { explorerUrl } from "../src/lib/explorer.ts";
+import { assetCode } from "../src/lib/report.ts";
 import { FilmClip } from "./film-clip.tsx";
 import { clip, diveFrames, opening, still, wells } from "./film-files.ts";
 import { changeTo, repairedSoFar, type Phase, type ShopState, type TrayClip } from "./film.ts";
@@ -36,7 +38,9 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const held = useRef<HTMLCanvasElement>(null);
-  const isStill = useMediaQuery("(prefers-reduced-motion: reduce)");
+  // Without its pictures the film is only an empty wall to scroll past, so the page drops it.
+  const [isMissing, setIsMissing] = useState(false);
+  const isStill = useMediaQuery("(prefers-reduced-motion: reduce)") || isMissing;
   const isWide = useMediaQuery("(min-width: 640px)");
   const layout = isWide ? "wide" : "tall";
   const state: ShopState = shop === carefulShop.name ? "careful" : "naive";
@@ -46,7 +50,10 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
   useDive({ section, canvas, layout, frames, isOn: !isStill });
 
   const recording = recordings.find(({ name }) => name === shop) ?? naiveShop;
-  const credit = resultOf(recording, LEAD)?.credits[0];
+  const lead = resultOf(recording, LEAD);
+  const credit = lead?.credits[0];
+  const payment = lead?.txHashes[0] && explorerUrl(lead.txHashes[0]);
+  const unit = assetCode(recording.report) ?? "tokens";
 
   // Changing shops carries on from the picture on screen, however far that got. Before the paint, or the wrong still flashes.
   const lastState = useRef(state);
@@ -70,7 +77,8 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
   return (
     <section ref={section} className="tray" data-still={isStill || undefined} aria-label="The recorded run">
       <p className="visually-hidden" role="status">
-        The asset’s issuer paid {formatStroopCount(credit.expected)} stroops. {shop} credited {formatStroopCount(credit.observed)}.
+        A customer was owed {formatTokens(credit.expected)} {unit}, which is {formatStroopCount(credit.expected)} stroops. {shop} reported{" "}
+        {formatTokens(credit.observed)}.
       </p>
       <div className="stage dark-stage" onPointerMove={isStill ? undefined : moveLight}>
         <div className="film" data-layout={layout}>
@@ -84,6 +92,7 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
             video={video}
             cues={cuesOfTray(layout, playing.name)}
             isInView={() => isWatched(section.current)}
+            onMissing={() => setIsMissing(true)}
           />
           <canvas ref={held} className="held" data-on={playing.isHeld || undefined} aria-hidden />
           <canvas ref={canvas} aria-hidden />
@@ -117,9 +126,15 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
           </h1>
           <div className="opening-side">
             <p>
-              Paydrill sends real testnet payments <span className="roomy">to your deposit system </span>and checks who got credited.{" "}
-              <span className="roomy">These are two sample shops we wrote, one with mistakes left in.</span>
-              <span className="tight">We wrote both shops.</span>
+              For teams that take Stellar deposits.{" "}
+              <span className="roomy">Paydrill pays a test copy of your system with real testnet payments, then checks each customer’s balance. </span>
+              Here a customer was owed {formatTokens(credit.expected)} {unit} and{" "}
+              {state === "naive" ? "our faulty sample shop reported 0" : "our correct sample shop reported all of it"}.{" "}
+              {payment && (
+                <a href={payment} target="_blank" rel="noreferrer">
+                  See the payment<span className="visually-hidden"> on stellar.expert, opens in a new tab</span>
+                </a>
+              )}
             </p>
             <div className="tray-controls">
               <Segmented label="Sample shop in the tray" value={shop} options={names} onChange={onShop} />
@@ -135,18 +150,24 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
         <div className="landing">
           <dl aria-hidden>
             <div>
-              <dt>Stroops the asset’s issuer paid</dt>
-              <dd>{formatStroopCount(credit.expected)}</dd>
+              <dt>Owed to the customer</dt>
+              <dd>
+                {formatTokens(credit.expected)} <span>{unit}</span>
+              </dd>
+              <dd className="exact">{formatStroopCount(credit.expected)} stroops</dd>
             </div>
             <div data-match={credit.expected === credit.observed}>
-              <dt>Stroops {shop} credited</dt>
-              <dd>{formatStroopCount(credit.observed)}</dd>
+              <dt>{shop} reported</dt>
+              <dd>
+                {formatTokens(credit.observed)} <span>{unit}</span>
+              </dd>
+              <dd className="exact">{formatStroopCount(credit.observed)} stroops</dd>
             </div>
           </dl>
           <p>
             {state === "naive"
-              ? "Stellar records an issuer’s payment as a mint. The shop only listened for transfers."
-              : "Stellar records an issuer’s payment as a mint. This shop listens for those too."}
+              ? "The asset’s issuer sent it, so Stellar recorded a mint. This shop only listens for transfers."
+              : "The asset’s issuer sent it, so Stellar recorded a mint. This shop listens for those too."}
           </p>
           <a className="button button-brass" href="#cases">
             See all {recording.report.results.length} cases
