@@ -9,3 +9,5 @@ dist/
 .stellar/
 *.log
 .worktrees/
+.enola/
+test_snapshots/

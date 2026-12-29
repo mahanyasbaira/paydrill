@@ -1,0 +1,27 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "deployer": "GDVUUF24E3KN4ODLLDUISUC5WO6JSQZSUHQ5LBFZ5WY37S7USX3L4HDX",
+  "deployedAt": "2026-12-29T05:33:43Z",
+  "contracts": {
+    "batch-payer": {
+      "contractId": "CDLZYQESYSU3IIORWDP775QR457TZHZGQPGKIIWVFZUS5WGPSV3O4WXZ",
+      "wasmHash": "6a3b04c22a39aa696d959b8fff39a9dc12bee833ae4ea8ade8b43ed522aad647",
+      "uploadTx": "c9ab59b4c244e42fe0e81f515d3e0f8bd325dde5db649983a81284f038079483",
+      "deployTx": "53514e385cc7e327a0eb9b7d1c94c339c96ae866747cfb9808520c59c29dc706"
+    },
+    "lookalike-token": {
+      "contractId": "CC52GHHDVRL6QFYOW2BCCUZGB6IQ4Y2VE76LGUTRPVT4JHZFKP74KMOV",
+      "wasmHash": "c9bfa03564aaa9d4a6bc0ad2f687ea50e2fd6c454eda7e09357e99c41737e4be",
+      "uploadTx": "34848633dd66fcc762f98b189eca23912f8f2e86dadf79324b336a119734bdbf",
+      "deployTx": "c1b38072231462fa12da1f55a3a1d64a94e6dfacc1b1bf649a3fd841a6af40ec"
+    }
+  },
+  "uploadedOnly": {
+    "deposit-vault": {
+      "note": "pnpm setup:testnet deploys one instance per sample shop from this Wasm",
+      "wasmHash": "01b250387ac2a36f1c97e63c10672360cb4ab6bd19a50862e85806d2686361f0",
+      "uploadTx": "2eeee4b9f94cfcac49dc31eb92e4f2d6756754c694c4a59405d7485175f492ec"
+    }
+  }
+}
