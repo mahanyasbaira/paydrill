@@ -89,4 +89,5 @@ test("rejects bad requests without paying", async () => {
   }
   expect((await withdraw(good, "text/plain")).status).toBe(415);
   expect((await withdraw(good, "application/json", "nobody")).status).toBe(404);
+  expect((await withdraw(good, "application/json", "%E0%A4%A")).status).toBe(400);
 });

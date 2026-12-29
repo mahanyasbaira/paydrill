@@ -60,7 +60,7 @@ async function handle(
   if (!id || request.method !== (action === "balance" ? "GET" : "POST")) {
     throw new HttpError(404, "Not found");
   }
-  const customer = customers.get(decodeURIComponent(id));
+  const customer = customers.get(decodeId(id));
   if (!customer) throw new HttpError(404, "Unknown customer");
   if (action === "balance") return { creditedStroops: customer.creditedStroops.toString() };
 
@@ -72,6 +72,14 @@ async function handle(
     throw new HttpError(400, "amountStroops must be a string of digits above zero");
   }
   return { txHash: await withdraw(customer, to, BigInt(amountStroops), payOut) };
+}
+
+function decodeId(encoded: string): string {
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    throw new HttpError(400, "The customer id in the URL is not valid percent-encoding");
+  }
 }
 
 function depositDetails({ depositId }: Customer, { account, vault, asset }: ShopConfig) {

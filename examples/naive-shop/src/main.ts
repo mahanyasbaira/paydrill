@@ -21,7 +21,7 @@ await watchEvents(
   // MISTAKE: listens to every contract instead of only the asset's own.
   { topics: [config.vault, config.account].map((address) => transferTopics("transfer", address)) },
   (event) => ledger.handle(event),
-  (error) => process.stderr.write(`Could not read events, will retry: ${error}\n`),
+  (problem) => process.stderr.write(`${problem}\n`),
 );
 const payOut = vaultPayOut(config, loadVaultAdmin("NAIVE"));
 serveDrillProtocol(customers, config, payOut).listen(PORT, "127.0.0.1", () =>

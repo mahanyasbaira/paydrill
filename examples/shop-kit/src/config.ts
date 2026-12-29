@@ -17,15 +17,15 @@ export interface ShopConfig {
   asset: { contractId: string; code: string; issuer: string };
 }
 
-export function loadShopConfig(shop: SampleShop): ShopConfig {
-  const required = settings(readEnv());
+export function loadShopConfig(shop: SampleShop, env: NodeJS.Dict<string> = readEnv()): ShopConfig {
+  const required = settings(env);
   if (required("PAYDRILL_NETWORK_PASSPHRASE") !== Networks.TESTNET) {
     throw new Error("The sample shops only run on testnet");
   }
   const code = required("PAYDRILL_ASSET_CODE");
   const issuer = required("PAYDRILL_ASSET_ISSUER");
   return {
-    rpcUrl: process.env.PAYDRILL_RPC_URL ?? "https://soroban-testnet.stellar.org",
+    rpcUrl: env.PAYDRILL_RPC_URL ?? "https://soroban-testnet.stellar.org",
     account: required(`PAYDRILL_${shop}_ACCOUNT`),
     vault: required(`PAYDRILL_${shop}_VAULT`),
     asset: { contractId: new Asset(code, issuer).contractId(Networks.TESTNET), code, issuer },
