@@ -1,10 +1,10 @@
 # Which code made the evidence
 
-The Careful Shop and Naive Shop reports in [`evidence`](evidence) name engine commit `7f0fbf9`. That commit is in our private working repository, so you can't open it here. You can still check that this is the same code.
+The Careful Shop and Naive Shop reports in [`evidence`](evidence) name engine commit `7f0fbf9`. That is its id in our private working repository, which also holds research and planning notes. This public history was made from that one by leaving those files out, removing co-author lines and replacing a personal email address. That gives every commit a new id.
 
-Git gives every folder an id that depends only on its contents. These are the ids at `7f0fbf9`:
+Here, `7f0fbf9` is [`34cc911`](https://github.com/mahanyasbaira/paydrill/commit/34cc911798bd8479e9bcd59b63aad67e1f53b669). The code in it wasn't changed. Git gives every folder an id that depends only on its contents, and these are the same in both:
 
-| Folder | Tree id at `7f0fbf9` |
+| Folder | Tree id |
 |---|---|
 | `packages/engine` | `c8ab08821ea7b26a462a6d33f8afd2246f6754c5` |
 | `packages/shared` | `8283af5ac86f89c87647409c9c6239b7328786d6` |
@@ -12,14 +12,13 @@ Git gives every folder an id that depends only on its contents. These are the id
 | `examples` | `27f94b2f8f8b2c718360c096da5973ef9a89193d` |
 | `contracts` | `c12272b77334173c313ff2f52272d718d58cd81d` |
 
-If a folder here still has the same id, every file in it is the same:
-
 ```sh
-git rev-parse HEAD:packages/engine
+git rev-parse 34cc911:packages/engine   # the code that made the reports
+git rev-parse HEAD:packages/engine      # the code now
 ```
 
-If it's different, the code changed after the reports were recorded. `git log -- packages/engine` shows what changed, and the first commit here has the version that made the reports.
+If the two differ, the engine changed after the reports were recorded, and `git log 34cc911.. -- packages/engine` shows how.
 
-This shows that the code matches the commit the reports name. The name itself was written by our engine when it ran, so it's our word that the run used it. The transactions are on Stellar either way.
+You can't compare against our private repository, so the link between the two ids is our word. So is the id in the reports, which our engine wrote when it ran. The transactions are on Stellar either way.
 
 The MuxLedger report is older. It doesn't record its engine commit, its test asset or its observation times, and we haven't filled them in.
