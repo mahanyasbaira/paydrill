@@ -1,0 +1,9 @@
+{
+  "name": "@paydrill/shop-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "@stellar/stellar-sdk": "17.4.0" }
+}
