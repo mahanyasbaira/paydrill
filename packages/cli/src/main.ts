@@ -3,6 +3,7 @@ import {
   messageOf,
   openTestnetLanes,
   openTestnetLedger,
+  readEngineCommit,
   runDrill,
 } from "@paydrill/engine";
 import { readArgs, USAGE, type Args } from "./args.ts";
@@ -33,6 +34,8 @@ async function main(): Promise<number> {
       lanes: await openTestnetLanes(config),
       ledger: await openTestnetLedger(config),
       asset: config.asset,
+      amountSeed: args.amountSeed,
+      engineCommit: readEngineCommit(),
       onEvent: printProgress,
     });
     printReport(report, args.json);

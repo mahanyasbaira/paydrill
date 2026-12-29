@@ -26,7 +26,7 @@ await watchEvents(
     ]),
   },
   (event) => ledger.handle(event),
-  (error) => process.stderr.write(`Could not read events, will retry: ${error}\n`),
+  (problem) => process.stderr.write(`${problem}\n`),
 );
 const payOut = vaultPayOut(config, loadVaultAdmin("CAREFUL"));
 serveDrillProtocol(customers, config, payOut).listen(PORT, "127.0.0.1", () =>

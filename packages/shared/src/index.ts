@@ -42,6 +42,8 @@ export interface ScenarioResult extends ScenarioInfo {
   detail: string;
   /** Real testnet transaction hashes, never placeholders. */
   txHashes: string[];
+  /** Ledger number for each payment the drill sent. Missing from older reports. */
+  ledgers?: Record<string, number>;
   durationMs: number;
   /** Only on scenarios that go on to withdraw what was credited. */
   withdrawal?: WithdrawalAttempt;
@@ -54,6 +56,20 @@ export interface DrillReport {
   startedAt: string;
   finishedAt: string | null;
   results: ScenarioResult[];
+  /** Missing from reports made before this field existed. Never fill it in afterwards. */
+  metadata?: ReportMetadata;
+}
+
+/** The engine always writes everything but the commit and seed. A page reading an old file may not find them. */
+export interface ReportMetadata {
+  /** CODE:ISSUER */
+  asset: string | null;
+  /** "-dirty" is added when the engine had uncommitted changes. */
+  engineCommit?: string | null;
+  /** Two runs with the same seed pay the same amounts. Ids still come from the target. */
+  amountSeed?: string;
+  /** How balances were watched: up to `creditDeadlineMs` for a credit, then `settleMs` more. */
+  observation?: { creditDeadlineMs: number; settleMs: number };
 }
 
 export type DrillEvent =

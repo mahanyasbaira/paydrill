@@ -3,7 +3,8 @@ import type { DrillEvent, DrillReport } from "@paydrill/shared";
 import type { DrillOptions } from "./drill.ts";
 
 const MAX_RUNS_KEPT = 50;
-const MAX_ACTIVE_RUNS = 3;
+/** Drills share the payer accounts, so two at once break each other's payments. */
+const MAX_ACTIVE_RUNS = 1;
 
 export class TooManyRunsError extends Error {}
 
@@ -26,7 +27,9 @@ export class RunStore {
 
   start(targetUrl: string): string {
     if ([...this.runs.values()].filter((run) => run.active).length >= MAX_ACTIVE_RUNS) {
-      throw new TooManyRunsError(`Only ${MAX_ACTIVE_RUNS} drills can run at once`);
+      throw new TooManyRunsError(
+        "Another drill is already running. Wait for it to finish, then start this one.",
+      );
     }
     const runId = randomUUID();
     const run: Run = {

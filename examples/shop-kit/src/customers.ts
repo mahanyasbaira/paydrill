@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+const TOP_BIT = 1n << 63n;
+
 export interface Customer {
   customerId: string;
   /** The id inside this customer's W and M addresses, and their memo id. */
@@ -17,7 +19,8 @@ export class CustomerList {
     const customer = {
       customerId,
       // Random, so nobody can guess another customer's id or count the customers.
-      depositId: randomBytes(8).readBigUInt64BE(),
+      // The top bit keeps every id above 2^53, where careless number handling shows.
+      depositId: randomBytes(8).readBigUInt64BE() | TOP_BIT,
       creditedStroops: 0n,
     };
     this.customers.set(customerId, customer);

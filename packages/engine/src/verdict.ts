@@ -61,6 +61,53 @@ export function judgeWithdrawal(credit: Judgement, attempt: WithdrawalAttempt): 
   };
 }
 
+/** Money a customer has beyond what they were owed. */
+export interface StrayCredit {
+  customerId: string;
+  /** The scenario that sent it, or null when the amount matches no payment. */
+  from: string | null;
+  amount: bigint;
+}
+
+/** Judges a scenario again once every customer's balance is known. A result without strays stands. */
+export function judgeStrays(
+  first: { verdict: Verdict; detail: string },
+  sent: string | null,
+  strays: StrayCredit[],
+): { verdict: Verdict; detail: string } {
+  const { verdict, detail } = first;
+  // Anything else the first judgement said about nobody being credited is no longer true.
+  const start = verdict === "fail" ? detail : (sent ?? detail);
+  const traced = strays.filter(({ from }) => from !== null);
+  if (traced.length > 0) {
+    const credits = traced.map(
+      ({ customerId, amount }) => `${customerId} was credited ${amount} stroops of it.`,
+    );
+    return { verdict: "fail", detail: `${start} That money belongs to nobody, but ${credits.join(" ")}` };
+  }
+  if (strays.length > 0 && verdict === "pass") {
+    const extras = strays.map(({ customerId, amount }) => `${customerId} has ${amount} stroops`);
+    return {
+      verdict: "error",
+      detail: `${start} Afterwards ${extras.join(" and ")} more than they were owed, and the amount matches no payment. It may have come from this one, so this proves nothing.`,
+    };
+  }
+  return first;
+}
+
+/** Without a last look at every balance, nobody can say that the money went to no one. */
+export function judgeUnread(
+  first: { verdict: Verdict; detail: string },
+  sent: string | null,
+  reason: string,
+): { verdict: Verdict; detail: string } {
+  if (first.verdict !== "pass") return first;
+  return {
+    verdict: "error",
+    detail: `${sent ?? ""} We could not read every customer's balance afterwards (${reason}), so someone else may have been credited.`.trim(),
+  };
+}
+
 function explain({ customerId, amount, got }: Expectation & { got: bigint }): string {
   if (amount === 0n) return `${customerId} was credited ${got} stroops they were never paid.`;
   if (got === 0n) return `${customerId} was paid ${amount} stroops but credited nothing.`;
