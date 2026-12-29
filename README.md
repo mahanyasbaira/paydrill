@@ -10,12 +10,12 @@ Paydrill is a release check for teams adding Stellar deposit addresses. You poin
 
 Two things it caught in Naive Shop, a sample we wrote with mistakes left in on purpose:
 
-- **A customer who was never credited.** The asset's issuer paid 19,430,938 stroops, Stellar [recorded it](https://stellar.expert/explorer/testnet/tx/eb11c66c38eea083c83fa4b4fb1e35706418c4679e03ad629775c3bfdeeb60ed), and the shop credited 0. Stellar reports an issuer's payment as a `mint` event, and the shop only listened for `transfer`.
+- **A customer who was never credited.** The asset's issuer paid 19,430,938 stroops, Stellar [recorded it](https://stellar.expert/explorer/testnet/tx/eb11c66c38eea083c83fa4b4fb1e35706418c4679e03ad629775c3bfdeeb60ed), and the shop credited 0. Stellar reports an issuer's payment as a `mint` event, and the shop only listened for `transfer`. This is [documented behaviour](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide) that's easy to miss: [Doorbell](https://github.com/Xclusivkhodes/doorbell), another public project, lists it as a known limit.
 - **A vault emptied by a deposit that never happened.** The drill [forged a deposit event](https://stellar.expert/explorer/testnet/tx/2cc600cc3accda31d79d46b7375f60006a0c8e79d05128488ab0a0645d40c54e) that moved no tokens. The shop credited it and [paid it out](https://stellar.expert/explorer/testnet/tx/772ad50f258a04c7faddf0a7be4846a015eb93dceeb7d8695eedd22aa43e1e73), so its test vault went from 674,113,795 stroops to 0. Careful Shop, our correct sample, refused the same attack.
 
 **Who it is for:** wallets, payment apps, invoice tools, on-ramps and exchanges. Protocol 30 gave contracts `W...` addresses that carry a customer id, so a deposit can now arrive through a W address, an M address, a G address with a memo or a plain contract address. Run Paydrill before you release the code that reads them.
 
-The other tools we found look at deposits after the fact. [Libra](https://github.com/YakiUdoph/Libra) compares past deposits with your credits, and [Second Credit](https://github.com/vicarious-stack/stellar-second-credit) looks for one deposit credited twice. Paydrill sends the difficult payments to your test system first.
+Other tools we found do a different job. [Libra](https://github.com/YakiUdoph/Libra) and [CreditDiff](https://github.com/hanifhiros/creditdiff) compare recorded deposits with your credits, [Second Credit](https://github.com/vicarious-stack/stellar-second-credit) looks for one deposit credited twice, and [Readback](https://github.com/DevofNemo/readback) replays stored transactions through ledger readers. Paydrill sends live payments to your running test system and checks what each customer was credited.
 
 ## How to run
 
@@ -92,6 +92,10 @@ POST /drill/customers
 ```
 
 Leave out any address you don't support. Those cases are skipped, they don't count against you.
+
+Your test copy has to accept the drill's own test asset, whose contract is `PAYDRILL_TOKEN` in `.env`. If you offer a `g` address, that account also needs a trustline to the asset first, or the payment fails.
+
+Run the drill on the same machine as your test copy. The report saves the target's URL, so check it for an internal hostname before you share it.
 
 Case 13 pays a `g` customer through a contract call. Contract calls can't carry a memo, so the id comes inside an M address. It only runs if you add `"acceptsMuxedId": true` to `g`.
 
@@ -218,7 +222,8 @@ pnpm --filter @paydrill/web build
 - No outside team has used it yet. We ran it on MuxLedger ourselves, and every mistake shown here is one we planted.
 - Your system has to add the two endpoints and accept the drill's test asset.
 - It watches every customer it created during the run. A wrong credit to one of your other customers would be missed.
-- A credit that takes longer than 45 seconds counts as missing, and one that changes after the last read isn't seen.
+- A credit that takes longer than 45 seconds counts as missing, even if it arrives later.
+- A second credit that arrives after a case has finished isn't caught in the ordinary payment cases, so a pass can miss a late double credit.
 - It checks credited balances and one forged withdrawal, not refunds or accounting.
 - It doesn't test what happens when your system restarts partway through a deposit.
 - Run one command line drill at a time. Two at once spend from the same test accounts and break each other's payments.
