@@ -19,9 +19,10 @@ export function Heist({ shop, onShop }: { shop: string; onShop: (name: string) =
   const state = shop === carefulShop.name ? "careful" : "naive";
   const result = resultOf(recordings.find(({ name }) => name === shop) ?? naiveShop, "heist");
 
+  // A clip waits until it can be seen, also after the shop was changed further up the page.
   useEffect(() => {
     if (!stage.current) return;
-    const watcher = new IntersectionObserver(([entry]) => entry?.isIntersecting && setIsSeen(true), { threshold: 0.55 });
+    const watcher = new IntersectionObserver(([entry]) => setIsSeen(entry?.isIntersecting ?? false), { threshold: 0.55 });
     watcher.observe(stage.current);
     return () => watcher.disconnect();
   }, []);

@@ -15,7 +15,7 @@ export function CaseDetail({ item, hideTitle = false }: { item: Case; hideTitle?
   return (
     <div className="detail" data-status={status}>
       <header>
-        {!hideTitle && <h3>{info.title}</h3>}
+        {!hideTitle && <h3 tabIndex={-1}>{info.title}</h3>}
         <p className="verdict">
           <StatusIcon status={status} />
           <span aria-hidden>{statusDisplay[status].label}</span>

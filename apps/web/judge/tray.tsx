@@ -1,17 +1,27 @@
 import { IconArrowDown, IconPlayerPlayFilled } from "@tabler/icons-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Segmented } from "../src/components/segmented.tsx";
 import { statusDisplay } from "../src/components/status.tsx";
 import { useMediaQuery } from "../src/hooks/use-media-query.ts";
 import { formatStroopCount } from "../src/lib/amount.ts";
 import { FilmClip } from "./film-clip.tsx";
-import { clip, diveFrames, opening, still, wells, type Clip } from "./film-files.ts";
-import { turnBackFrom, type ShopState } from "./film.ts";
+import { clip, diveFrames, opening, still, wells } from "./film-files.ts";
+import { changeTo, repairedSoFar, type Phase, type ShopState, type TrayClip } from "./film.ts";
 import { carefulShop, naiveShop, recordings, resultOf } from "./recordings.ts";
 import { useDive } from "./use-dive.ts";
 
 const LEAD = "issuer-payment";
 const names = recordings.map(({ name }) => name);
+
+interface Playing {
+  name: TrayClip;
+  from: number;
+  take: number;
+  /** Nothing to play, so it goes straight to the last still. */
+  isDone: boolean;
+  /** The picture the last clip stopped on stays up until this one starts. */
+  isHeld: boolean;
+}
 
 interface TrayProps {
   shop: string;
@@ -24,30 +34,35 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const held = useRef<HTMLCanvasElement>(null);
   const isStill = useMediaQuery("(prefers-reduced-motion: reduce)");
   const isWide = useMediaQuery("(min-width: 640px)");
   const layout = isWide ? "wide" : "tall";
   const state: ShopState = shop === carefulShop.name ? "careful" : "naive";
-  const [playing, setPlaying] = useState<{ name: Clip; from: number; take: number }>({ name: "arrive", from: 0, take: 0 });
+  const [playing, setPlaying] = useState<Playing>({ name: "arrive", from: 0, take: 0, isDone: false, isHeld: false });
 
   const frames = useMemo(() => diveFrames(layout, state), [layout, state]);
-  useDive({ section, canvas, frames, isOn: !isStill });
+  useDive({ section, canvas, layout, frames, isOn: !isStill });
 
   const recording = recordings.find(({ name }) => name === shop) ?? naiveShop;
   const credit = resultOf(recording, LEAD)?.credits[0];
 
-  // Changing shops halfway through a change turns back from where it got to.
+  // Changing shops carries on from the picture on screen, however far that got. Before the paint, or the wrong still flashes.
   const lastState = useRef(state);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastState.current === state) return;
     lastState.current = state;
     const clipNow = video.current;
-    const isTurningBack = clipNow && !clipNow.ended && !clipNow.paused && playing.name !== "arrive";
-    const from = isTurningBack ? turnBackFrom(clipNow.currentTime, clipNow.duration) : 0;
-    setPlaying(({ take }) => ({ name: state === "careful" ? "repair" : "undo", from, take: take + 1 }));
-  }, [state, playing.name]);
+    const phase = (clipNow?.dataset.phase ?? "over") as Phase;
+    const next = changeTo(state, repairedSoFar(playing, phase, clipNow?.currentTime ?? 0));
+    const isDone = next.isDone || !isWatched(section.current);
+    if (!isDone && phase === "playing") hold(held.current, clipNow);
+    const isHeld = !isDone && (phase === "playing" || (phase === "waiting" && playing.isHeld));
+    setPlaying({ ...next, isDone, isHeld, take: playing.take + 1 });
+  }, [state, playing]);
 
-  const replay = () => setPlaying(({ take }) => ({ name: state === "careful" ? "repair" : "arrive", from: 0, take: take + 1 }));
+  const replay = () =>
+    setPlaying(({ take }) => ({ name: state === "careful" ? "repair" : "arrive", from: 0, take: take + 1, isDone: false, isHeld: false }));
   const before = playing.name === "arrive" ? opening(layout) : still(layout, playing.name === "repair" ? "naive" : "careful");
 
   if (!credit) return null;
@@ -64,9 +79,10 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
             before={before}
             after={still(layout, state)}
             from={playing.from}
-            isStill={isStill}
+            isStill={isStill || playing.isDone}
             video={video}
           />
+          <canvas ref={held} className="held" data-on={playing.isHeld || undefined} aria-hidden />
           <canvas ref={canvas} aria-hidden />
           <div className="lamp" aria-hidden />
           <div className="wells" aria-hidden>
@@ -144,4 +160,15 @@ function moveLight({ currentTarget, clientX, clientY, pointerType }: PointerEven
   const box = currentTarget.getBoundingClientRect();
   currentTarget.style.setProperty("--light-x", `${clientX - box.left}px`);
   currentTarget.style.setProperty("--light-y", `${clientY - box.top}px`);
+}
+
+/** The clip is only in view at the top of the page. Further down the dive covers it, or it's gone. */
+const isWatched = (section: HTMLElement | null) =>
+  section !== null && !section.hasAttribute("data-away") && section.getBoundingClientRect().bottom > 0;
+
+function hold(canvas: HTMLCanvasElement | null, clip: HTMLVideoElement | null) {
+  if (!canvas || !clip) return;
+  canvas.width = clip.videoWidth;
+  canvas.height = clip.videoHeight;
+  canvas.getContext("2d")?.drawImage(clip, 0, 0);
 }

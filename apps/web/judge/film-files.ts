@@ -1,4 +1,4 @@
-import type { Layout, ShopState } from "./film.ts";
+import type { Layout, ShopState, TrayClip } from "./film.ts";
 import tallWells from "./film/wells-tall.json";
 import wideWells from "./film/wells-wide.json";
 
@@ -17,7 +17,7 @@ export const well = (kind: "coin" | "empty" | "fake" | "extra") => file(`well-${
 /** The vault, before the theft and after each shop has answered it. */
 export const heistStill = (moment: "before" | ShopState) => file(`wide-heist-${moment}.webp`);
 
-export type Clip = "arrive" | "repair" | "undo" | "heist-naive" | "heist-careful";
+export type Clip = TrayClip | "heist-naive" | "heist-careful";
 
 export interface Source {
   src: string;
@@ -35,6 +35,12 @@ export const diveFrames = (layout: Layout, shop: ShopState): string[] =>
     .filter((path) => path.startsWith(`./film/dive/${layout}-${shop}-`))
     .sort()
     .map((path) => frames[path]!);
+
+/** The size film-source/encode.sh saves the dive at. */
+export const DIVE_SIZE: Record<Layout, { width: number; height: number }> = {
+  wide: { width: 1600, height: 1000 },
+  tall: { width: 780, height: 1560 },
+};
 
 /** Left, top, width and height of each well, in percent of the picture. */
 export const wells: Record<Layout, Record<string, number[]>> = { wide: wideWells, tall: tallWells };

@@ -1,5 +1,6 @@
 import { IconBrandGithub, IconCopy, IconDownload } from "@tabler/icons-react";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Toaster } from "sonner";
 import { CaseInspector } from "../src/components/case-inspector.tsx";
 import { Segmented } from "../src/components/segmented.tsx";
@@ -33,8 +34,11 @@ export function JudgePage() {
   const selected = cases.find(({ info }) => info.id === picked) ?? defaultCase(cases)!;
 
   const open = (id: string) => {
-    setPicked(id);
-    document.getElementById("cases")?.scrollIntoView();
+    // Rendered now, so the heading that takes the focus is the new one.
+    flushSync(() => setPicked(id));
+    const inspector = document.querySelector("#cases .inspector");
+    inspector?.scrollIntoView();
+    inspector?.querySelector<HTMLElement>(".detail h3")?.focus({ preventScroll: true });
   };
 
   return (

@@ -33,10 +33,26 @@ export function follow(current: number, target: number, seconds: number, halfLif
   return Math.abs(next - target) < 0.0004 ? target : next;
 }
 
-/** Where to join the opposite clip when one is interrupted. The length isn't a number until the clip has loaded. */
-export const turnBackFrom = (current: number, duration: number) => (Number.isFinite(duration) ? clamp(duration - current, 0, duration) : 0);
+/** The repair film's length. "Undo" is the same film backwards. */
+export const REPAIR_SECONDS = 139 / 60;
 
-/** The frames nearest the reader first, so a fast scroll finds a picture early. Coarse, then fine. */
+export type Phase = "waiting" | "playing" | "over";
+export type TrayClip = "arrive" | "repair" | "undo";
+
+/** How far the tray on screen has been repaired, in seconds: 0 is Naive Shop's tray and the full length is Careful Shop's. */
+export function repairedSoFar(clip: { name: TrayClip; from: number }, phase: Phase, currentTime: number): number {
+  if (clip.name === "arrive") return 0;
+  const at = phase === "over" ? REPAIR_SECONDS : phase === "playing" ? currentTime : clip.from;
+  return clamp(clip.name === "repair" ? at : REPAIR_SECONDS - at, 0, REPAIR_SECONDS);
+}
+
+/** The clip that takes the tray from there to the other shop. There may be nothing left to play. */
+export function changeTo(shop: ShopState, repaired: number): { name: TrayClip; from: number; isDone: boolean } {
+  const from = shop === "careful" ? repaired : REPAIR_SECONDS - repaired;
+  return { name: shop === "careful" ? "repair" : "undo", from, isDone: REPAIR_SECONDS - from < 0.05 };
+}
+
+/** The order to download frames in, so a fast scroll finds a picture early. Coarse, then fine. */
 export function loadingOrder(count: number): number[] {
   const order: number[] = [];
   const seen = new Set<number>();
@@ -48,6 +64,17 @@ export function loadingOrder(count: number): number[] {
   }
   if (count > 0) order.splice(1, 0, ...order.splice(order.indexOf(count - 1), 1));
   return order;
+}
+
+/** Which frames to keep decoded: the one on screen, a coarse set for jumps, then its neighbours until there's no more room. */
+export function framesToHold(centre: number, count: number, room: number): number[] {
+  const chosen = new Set([centre]);
+  for (let index = 0; index < count && chosen.size < room; index += 8) chosen.add(index);
+  for (let away = 1; away < count && chosen.size < room; away++) {
+    if (centre + away < count) chosen.add(centre + away);
+    if (centre - away >= 0 && chosen.size < room) chosen.add(centre - away);
+  }
+  return [...chosen];
 }
 
 /** The loaded frame closest to the one we want. */
