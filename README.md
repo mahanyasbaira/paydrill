@@ -2,7 +2,7 @@
 
 Paydrill checks that a Stellar deposit system credits the right customer. You point it at your system, it sends real testnet payments, including awkward and hostile ones, then it reads back what each customer was credited. You get a pass or fail report with a link to every transaction.
 
-Protocol 30 gave Stellar contracts `W...` deposit addresses that carry a customer id. So a deposit can now arrive through a W address, an M address, a G address with a memo, or a plain contract address, and each one has its own way of going wrong. One mistake either loses a customer's money or credits a deposit that never happened. The tools we found replay old ledger data offline. We didn't find one that checks who actually got credited.
+Protocol 30 gave Stellar contracts `W...` deposit addresses that carry a customer id. So a deposit can now arrive through a W address, an M address, a G address with a memo, or a plain contract address, and each one has its own way of going wrong. One mistake either loses a customer's money or credits a deposit that never happened. Other tools check deposits after the fact: [Libra](https://github.com/YakiUdoph/Libra) compares past deposits with your credits, and [Second Credit](https://github.com/vicarious-stack/stellar-second-credit) looks for one deposit credited twice. Paydrill goes first. It sends the bad cases to your running test system, so you find the bug before a customer does.
 
 **Who it is for:** teams adding W address support, like exchanges, anchors, payment processors, wallet backends and invoice apps.
 
@@ -145,6 +145,8 @@ The payments in the "failed transaction" scenario are meant to fail on the ledge
 ## Limits
 
 - Testnet only.
+- Run one command line drill at a time. Two at once spend from the same test accounts and break each other's payments.
+- It doesn't test what happens when your system restarts partway through a deposit.
 - The target has to accept the test asset that `pnpm setup:testnet` creates. If it doesn't, the drill stops before it pays anything.
 - Each scenario only watches the customers it created. A wrong credit to one of the target's other customers would be missed.
 - A pass means these scenarios passed on that run. It isn't a security audit.
