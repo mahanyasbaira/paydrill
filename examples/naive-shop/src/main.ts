@@ -4,11 +4,10 @@ import {
   loadShopConfig,
   loadVaultAdmin,
   serveDrillProtocol,
-  transferTopics,
   vaultPayOut,
   watchEvents,
 } from "@paydrill/shop-kit";
-import { NaiveLedger } from "./credit.ts";
+import { eventFilter, NaiveLedger } from "./credit.ts";
 
 const PORT = 4202;
 
@@ -18,8 +17,7 @@ const ledger = new NaiveLedger(customers, config);
 
 await watchEvents(
   config.rpcUrl,
-  // MISTAKE: listens to every contract instead of only the asset's own.
-  { topics: [config.vault, config.account].map((address) => transferTopics("transfer", address)) },
+  eventFilter(config),
   (event) => ledger.handle(event),
   (problem) => process.stderr.write(`${problem}\n`),
 );

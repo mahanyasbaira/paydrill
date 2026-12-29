@@ -1,4 +1,16 @@
-import type { CustomerList, ShopConfig, TransferEvent } from "@paydrill/shop-kit";
+import {
+  transferTopics,
+  type CustomerList,
+  type ShopConfig,
+  type TransferEvent,
+} from "@paydrill/shop-kit";
+
+/** What the shop asks the RPC for. Here so that a test can hold its mistakes in place. */
+export const eventFilter = ({ vault, account }: Pick<ShopConfig, "vault" | "account">) => ({
+  // MISTAKE: has no contractIds, so it listens to every contract, not just the asset's own.
+  // MISTAKE: asks only for "transfer", so payments from the issuer never arrive.
+  topics: [vault, account].map((address) => transferTopics("transfer", address)),
+});
 
 /**
  * A SAMPLE with mistakes left in on purpose. Each one is easy to make and passes
