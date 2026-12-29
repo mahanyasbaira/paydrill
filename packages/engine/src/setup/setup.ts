@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { Address, Asset, Keypair, Networks, Operation, type rpc } from "@stellar/stellar-sdk";
-import { ENV_PATH, readDeployments, readEnv } from "../config.ts";
-import { allExist, connectToTestnet, TESTNET_RPC_URL, withRetry } from "../network.ts";
+import { ENV_PATH, loadConfig, readDeployments, readEnv, type EngineConfig } from "../config.ts";
+import { allExist, connectToTestnet, messageOf, TESTNET_RPC_URL, withRetry } from "../network.ts";
 import { Wallet } from "../wallet.ts";
 
 const ASSET_CODE = "DRILL";
@@ -12,15 +12,28 @@ const PAYER_XLM = "200";
 const PAYER_TOKENS = "1000000";
 const SAMPLE_SHOPS = ["CAREFUL", "NAIVE"] as const;
 
-/** True when .env exists and its accounts and contracts are still on testnet (it resets now and then). */
-export async function isSetUp(): Promise<boolean> {
-  const env = readEnv();
-  const { PAYDRILL_PAYER_SECRETS, PAYDRILL_NAIVE_VAULT } = env;
-  if (!PAYDRILL_PAYER_SECRETS || !PAYDRILL_NAIVE_VAULT) return false;
-  const server = await connectToTestnet(env.PAYDRILL_RPC_URL ?? TESTNET_RPC_URL);
-  const payer = Keypair.fromSecret(PAYDRILL_PAYER_SECRETS.split(",")[0]!).publicKey();
-  const contracts = [PAYDRILL_NAIVE_VAULT];
-  return allExist(server, { accounts: [payer], contracts });
+/**
+ * Why setup has to run, or null when .env is complete, consistent and still on
+ * testnet (it resets now and then).
+ */
+export async function setupProblem(env: NodeJS.Dict<string> = readEnv()): Promise<string | null> {
+  let config: EngineConfig;
+  try {
+    config = loadConfig(env);
+  } catch (error) {
+    return messageOf(error);
+  }
+  const contracts: string[] = [];
+  for (const name of SAMPLE_SHOPS) {
+    const vault = env[`PAYDRILL_${name}_VAULT`];
+    if (!vault) return `PAYDRILL_${name}_VAULT is not set.`;
+    contracts.push(vault);
+  }
+  const server = await connectToTestnet(config.rpcUrl);
+  const accounts = [config.issuer, ...config.payers].map((keypair) => keypair.publicKey());
+  return (await allExist(server, { accounts, contracts }))
+    ? null
+    : "Some accounts or contracts are no longer on testnet.";
 }
 
 /** Creates and funds throwaway testnet accounts and a test asset, then saves them in .env. */

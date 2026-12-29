@@ -5,7 +5,6 @@ import {
   describe,
   expectNobodyCredited,
   ScenarioSkipped,
-  someStroops,
   type Scenario,
 } from "./scenario.ts";
 
@@ -18,7 +17,7 @@ export const noId: Scenario = {
       if (!victim.contract) {
         throw new ScenarioSkipped("The target does not offer a plain contract address.");
       }
-      const amount = someStroops();
+      const amount = context.nextAmount();
       await context.payments.payContract(victim.contract, amount);
       return `Sent ${amount} stroops to the contract address with no id.`;
     }),
@@ -34,7 +33,7 @@ export const unknownId: Scenario = {
       for (const route of depositRoutes(victim)) {
         // Random 64-bit ids: the chance of hitting a real customer is negligible.
         const to = withId(route, randomBytes(8).readBigUInt64BE());
-        const amount = someStroops();
+        const amount = context.nextAmount();
         await context.payments.pay(to, amount);
         sent.push(`${amount} stroops to ${describe(to)}`);
       }

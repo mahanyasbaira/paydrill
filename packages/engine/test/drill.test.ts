@@ -18,9 +18,18 @@ afterEach(() => closers.splice(0).forEach((close) => close()));
 async function drill(
   credit: Parameters<typeof startFakeTarget>[0],
   overrides?: Record<string, unknown>,
-  withdraw?: Parameters<typeof startFakeTarget>[2],
+  {
+    optIn,
+    withdraw,
+    ...options
+  }: {
+    optIn?: boolean;
+    withdraw?: Parameters<typeof startFakeTarget>[2];
+    amountSeed?: string;
+    engineCommit?: string;
+  } = {},
 ) {
-  const target = await startFakeTarget(credit, overrides, withdraw);
+  const target = await startFakeTarget(credit, overrides, withdraw, optIn);
   closers.push(target.close);
   const events: DrillEvent[] = [];
   const report = await runDrill({
@@ -29,6 +38,7 @@ async function drill(
     ledger: target.ledger,
     asset: ASSET,
     timing: TIMING,
+    ...options,
     onEvent: (event) => events.push(event),
   });
   return { report, events };
@@ -214,11 +224,13 @@ test("a target without withdrawals skips the heist", async () => {
 });
 
 test("saying the withdrawal was refused does not hide a payout", async () => {
-  const { report } = await drill(creditExactly, {}, (_customer, amount) => ({
-    status: 409,
-    body: { error: "refused" },
-    taken: amount,
-  }));
+  const { report } = await drill(creditExactly, {}, {
+    withdraw: (_customer, amount) => ({
+      status: 409,
+      body: { error: "refused" },
+      taken: amount,
+    }),
+  });
   expect(heistOf(report)).toMatchObject({
     verdict: "fail",
     withdrawal: { outcome: "refused", vaultAfter: "0" },
@@ -226,15 +238,48 @@ test("saying the withdrawal was refused does not hide a payout", async () => {
 });
 
 test("a payout the ledger does not know is not reported as one", async () => {
-  const { report } = await drill(creditExactly, {}, () => ({
-    status: 200,
-    body: { txHash: "cd".repeat(32) },
-    taken: 0n,
-  }));
+  const { report } = await drill(creditExactly, {}, {
+    withdraw: () => ({ status: 200, body: { txHash: "cd".repeat(32) }, taken: 0n }),
+  });
   expect(heistOf(report)).toMatchObject({ verdict: "error", withdrawal: { txHash: null } });
 });
 
 test("a crash while withdrawing does not hide the false credit", async () => {
-  const { report } = await drill(creditAnything, {}, () => ({ status: 500, body: null, taken: 0n }));
+  const { report } = await drill(creditAnything, {}, {
+    withdraw: () => ({ status: 500, body: null, taken: 0n }),
+  });
   expect(heistOf(report)).toMatchObject({ verdict: "fail", withdrawal: { outcome: "unclear" } });
+});
+
+test("a memo-only target that hasn't opted in skips the contract call case", async () => {
+  const memoOnly = { w: undefined, m: undefined, contract: undefined };
+  const { report } = await drill(creditExactly, memoOnly, { optIn: false });
+  expect(withVerdict(report, "skipped")).toContain("contract-call-to-memo-address");
+  expect(withVerdict(report, "fail")).toEqual([]);
+  const skipped = report.results.find(({ id }) => id === "contract-call-to-memo-address")!;
+  expect(skipped).toMatchObject({ txHashes: [], credits: [] });
+});
+
+test("the same seed pays the same amounts, scenario by scenario", async () => {
+  const amounts = ({ results }: DrillReport) =>
+    results.map(({ id, credits }) => [id, credits.map(({ expected }) => expected)]);
+  const [first, second, other] = await Promise.all(
+    ["a", "a", "b"].map((amountSeed) => drill(creditExactly, {}, { amountSeed })),
+  );
+  expect(amounts(first!.report)).toEqual(amounts(second!.report));
+  expect(amounts(first!.report)).not.toEqual(amounts(other!.report));
+});
+
+test("the report says how it was made", async () => {
+  const { report } = await drill(creditExactly, {}, { amountSeed: "a", engineCommit: "abc1234" });
+  expect(report.metadata).toEqual({
+    asset: ASSET.toString(),
+    engineCommit: "abc1234",
+    amountSeed: "a",
+    observation: { creditDeadlineMs: 60, settleMs: 30 },
+  });
+  for (const { txHashes, ledgers } of report.results) {
+    expect(Object.keys(ledgers!).sort()).toEqual([...new Set(txHashes)].sort());
+  }
+  expect((await drill(creditExactly)).report.metadata).not.toHaveProperty("engineCommit");
 });

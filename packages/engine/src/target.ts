@@ -11,7 +11,14 @@ const MAX_UINT64 = 2n ** 64n - 1n;
 export type DepositAddress =
   | { kind: "w"; address: string; base: string; id: bigint }
   | { kind: "m"; address: string; base: string; id: bigint }
-  | { kind: "g"; address: string; base: string; id: bigint };
+  | {
+      kind: "g";
+      address: string;
+      base: string;
+      id: bigint;
+      /** The target says it reads the memo id from an M address too, as contract calls send it. */
+      acceptsMuxedId: boolean;
+    };
 
 export type DepositKind = DepositAddress["kind"];
 
@@ -196,7 +203,7 @@ function parseCustomer(customerId: string, body: unknown): TargetCustomer {
     };
   }
   if (fields.g != null) {
-    const { address, memoId } = asRecord(fields.g, '"g"');
+    const { address, memoId, acceptsMuxedId } = asRecord(fields.g, '"g"');
     if (typeof address !== "string" || !StrKey.isValidEd25519PublicKey(address)) {
       throw new TargetError(`"g.address" is not a valid G address: ${JSON.stringify(address)}`);
     }
@@ -205,7 +212,16 @@ function parseCustomer(customerId: string, body: unknown): TargetCustomer {
         `"g.memoId" must be a string holding an unsigned 64-bit number, got ${JSON.stringify(memoId)}`,
       );
     }
-    customer.addresses.g = { kind: "g", address, base: address, id: BigInt(memoId) };
+    if (acceptsMuxedId != null && typeof acceptsMuxedId !== "boolean") {
+      throw new TargetError('"g.acceptsMuxedId" must be true or false');
+    }
+    customer.addresses.g = {
+      kind: "g",
+      address,
+      base: address,
+      id: BigInt(memoId),
+      acceptsMuxedId: acceptsMuxedId === true,
+    };
   }
   if (fields.contract != null) {
     if (typeof fields.contract !== "string" || !StrKey.isValidContract(fields.contract)) {

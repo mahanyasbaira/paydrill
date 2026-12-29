@@ -56,6 +56,7 @@ export async function startFakeTarget(
   credit: Credit,
   overrides: Record<string, unknown> = {},
   withdraw: Withdraw = payWhatIsCredited,
+  optIn = true,
 ) {
   const customers = new Map<string, FakeCustomer>();
   // Odd and above 2^53, so a JavaScript number cannot hold them.
@@ -82,7 +83,7 @@ export async function startFakeTarget(
       return reply({
         w: encodeMuxedContractAddress(VAULT, id.toString()),
         m: encodeMuxedAccountToAddress(encodeMuxedAccount(ACCOUNT, id.toString())),
-        g: { address: ACCOUNT, memoId: id.toString() },
+        g: { address: ACCOUNT, memoId: id.toString(), acceptsMuxedId: optIn },
         contract: VAULT,
         withdrawals: true,
         asset: {
@@ -110,6 +111,7 @@ export async function startFakeTarget(
   };
   const lane: Payments = {
     address: PAYER,
+    ledgerOf: (txHash) => Number(txHash.split("-")[1]),
     pay: (to, amount) => record([{ to, amount }], true),
     payTogether: (payments) => record(payments, true),
     payContract: (_contract, amount) => record([{ amount }], true),

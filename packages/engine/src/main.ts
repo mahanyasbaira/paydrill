@@ -1,4 +1,4 @@
-import { loadConfig } from "./config.ts";
+import { loadConfig, readEngineCommit } from "./config.ts";
 import { runDrill } from "./drill.ts";
 import { RunStore } from "./runs.ts";
 import { createApiServer } from "./server.ts";
@@ -12,8 +12,9 @@ try {
   const config = loadConfig();
   const lanes = await openTestnetLanes(config);
   const ledger = await openTestnetLedger(config);
+  const engineCommit = readEngineCommit();
   const runs = new RunStore((options) =>
-    runDrill({ ...options, lanes, ledger, asset: config.asset }),
+    runDrill({ ...options, lanes, ledger, asset: config.asset, engineCommit }),
   );
   createApiServer(runs)
     .on("error", fail)

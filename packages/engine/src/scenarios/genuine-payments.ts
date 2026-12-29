@@ -1,15 +1,15 @@
 import type { DepositKind } from "../target.ts";
-import { addressOf, describe, preferredAddress, someStroops, type Scenario } from "./scenario.ts";
+import { addressOf, describe, preferredAddress, type Scenario } from "./scenario.ts";
 
 function exactPayment(id: string, kind: DepositKind, title: string, why: string): Scenario {
   return {
     id,
     title,
     why,
-    async run({ newCustomer, payments }) {
+    async run({ newCustomer, payments, nextAmount }) {
       const customer = await newCustomer();
       const to = addressOf(customer, kind);
-      const amount = someStroops();
+      const amount = nextAmount();
       await payments.pay(to, amount);
       return {
         sent: `Sent ${amount} stroops to ${describe(to)}.`,

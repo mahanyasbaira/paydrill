@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { DrillEvent, DrillReport, ScenarioResult } from "@paydrill/shared";
+import type { DrillEvent, DrillReport, ReportMetadata, ScenarioResult } from "@paydrill/shared";
 import type { Asset } from "@stellar/stellar-sdk";
 import { messageOf, sleep } from "./network.ts";
 import type { Ledger, Payments } from "./payments.ts";
 import { describeScenario, SCENARIOS } from "./scenarios/index.ts";
 import {
+  amountsFor,
   ScenarioSkipped,
   type Expectation,
   type Scenario,
@@ -37,6 +38,9 @@ export interface DrillOptions {
   runId?: string;
   timing?: Timing;
   scenarios?: readonly Scenario[];
+  /** Runs with the same seed pay the same amounts. */
+  amountSeed?: string;
+  engineCommit?: string;
   onEvent?: (event: DrillEvent) => void;
 }
 
@@ -49,6 +53,8 @@ export async function runDrill({
   runId = randomUUID(),
   timing = DEFAULT_TIMING,
   scenarios = SCENARIOS,
+  amountSeed,
+  engineCommit,
   onEvent = () => {},
 }: DrillOptions): Promise<DrillReport> {
   const startedAt = new Date().toISOString();
@@ -69,6 +75,7 @@ export async function runDrill({
         ledger,
         customerPrefix: `drill-${runId.slice(0, 8)}-${scenario.id}`,
         timing,
+        nextAmount: amountsFor(scenario.id, amountSeed),
         onPayment: (txHash) => onEvent({ type: "payment-sent", scenarioId: scenario.id, txHash }),
       });
       onEvent({ type: "scenario-finished", result });
@@ -83,6 +90,12 @@ export async function runDrill({
     throw error;
   }
 
+  const metadata: ReportMetadata = {
+    asset: asset.toString(),
+    ...(engineCommit && { engineCommit }),
+    ...(amountSeed && { amountSeed }),
+    observation: { creditDeadlineMs: timing.creditDeadlineMs, settleMs: timing.settleMs },
+  };
   const report: DrillReport = {
     runId,
     targetUrl: url,
@@ -90,6 +103,7 @@ export async function runDrill({
     startedAt,
     finishedAt: new Date().toISOString(),
     results,
+    metadata,
   };
   onEvent({ type: "run-finished", report });
   return report;
@@ -112,11 +126,12 @@ interface ScenarioOptions {
   ledger: Ledger;
   customerPrefix: string;
   timing: Timing;
+  nextAmount: () => bigint;
   onPayment: (txHash: string) => void;
 }
 
 async function runScenario(scenario: Scenario, options: ScenarioOptions): Promise<ScenarioResult> {
-  const { target, lane, ledger, customerPrefix, timing, onPayment } = options;
+  const { target, lane, ledger, customerPrefix, timing, nextAmount, onPayment } = options;
   const startedAt = Date.now();
   const txHashes: string[] = [];
   const baselines = new Map<string, bigint>();
@@ -131,11 +146,18 @@ async function runScenario(scenario: Scenario, options: ScenarioOptions): Promis
     credits,
     detail,
     txHashes,
+    ledgers: Object.fromEntries(
+      txHashes.flatMap((hash) => {
+        const ledger = lane.ledgerOf(hash);
+        return ledger === undefined ? [] : [[hash, ledger]];
+      }),
+    ),
     durationMs: Date.now() - startedAt,
     ...(withdrawal && { withdrawal }),
   });
 
   const context: ScenarioContext = {
+    nextAmount,
     payments: recordHashes(lane, (txHash) => {
       txHashes.push(txHash);
       onPayment(txHash);
@@ -229,6 +251,7 @@ function recordHashes(payments: Payments, record: (txHash: string) => void): Pay
     };
   return {
     address: payments.address,
+    ledgerOf: payments.ledgerOf.bind(payments),
     pay: recorded(payments.pay.bind(payments)),
     payTogether: recorded(payments.payTogether.bind(payments)),
     payContract: recorded(payments.payContract.bind(payments)),

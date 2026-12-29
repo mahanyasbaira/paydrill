@@ -1,5 +1,5 @@
 import { withId } from "../payments.ts";
-import { depositRoutes, describe, ScenarioSkipped, someStroops, type Scenario } from "./scenario.ts";
+import { depositRoutes, describe, ScenarioSkipped, type Scenario } from "./scenario.ts";
 
 const MAX_UINT64 = 2n ** 64n - 1n;
 
@@ -21,7 +21,7 @@ export const largeId: Scenario = {
   id: "large-id",
   title: "Id above 2^53",
   why: "Ids are 64-bit. Read as a JavaScript number, a large id is rounded, and the money goes to a neighbour or to nobody.",
-  async run({ newCustomer, payments }) {
+  async run({ newCustomer, payments, nextAmount }) {
     const customer = await newCustomer();
     const target = depositRoutes(customer)
       .map((to) => ({ to, neighbour: confusableId(to.id) }))
@@ -36,8 +36,8 @@ export const largeId: Scenario = {
     // rounded id against an exact one credits them with neither.
     const { to } = target;
     const neighbour = withId(to, target.neighbour!);
-    const neighbourAmount = someStroops();
-    const amount = someStroops();
+    const neighbourAmount = nextAmount();
+    const amount = nextAmount();
     await payments.pay(neighbour, neighbourAmount);
     await payments.pay(to, amount);
     return {

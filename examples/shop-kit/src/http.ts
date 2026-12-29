@@ -79,7 +79,7 @@ function depositDetails({ depositId }: Customer, { account, vault, asset }: Shop
   return {
     w: encodeMuxedContractAddress(vault, id),
     m: encodeMuxedAccountToAddress(encodeMuxedAccount(account, id)),
-    g: { address: account, memoId: id },
+    g: { address: account, memoId: id, acceptsMuxedId: true },
     contract: vault,
     withdrawals: true,
     asset,
