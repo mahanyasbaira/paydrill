@@ -1,8 +1,8 @@
 # Which code made the evidence
 
-The Careful Shop and Naive Shop reports in [`evidence`](evidence) name engine commit `7f0fbf9`. That is its id in our private working repository, which also holds research and planning notes. This public history was made from that one by leaving those files out, removing co-author lines and replacing a personal email address. That gives every commit a new id.
+The Careful Shop and Naive Shop reports in [`evidence`](evidence) name engine commit `7f0fbf9`. That is its id in our private working repository, which also holds research and planning notes. This public history was made from that one by leaving those files out, removing co-author lines and local tool settings from `.gitignore`, and replacing a personal email address. That gives every commit a new id.
 
-Here, `7f0fbf9` is [`34cc911`](https://github.com/mahanyasbaira/paydrill/commit/34cc911798bd8479e9bcd59b63aad67e1f53b669). The code in it wasn't changed. Git gives every folder an id that depends only on its contents, and these are the same in both:
+Here, `7f0fbf9` is [`94be075`](https://github.com/mahanyasbaira/paydrill/commit/94be075dc2f10cb12485938e2cf020b424a350c9). The code in it wasn't changed. Git gives every folder an id that depends only on its contents, and these are the same in both:
 
 | Folder | Tree id |
 |---|---|
@@ -13,11 +13,11 @@ Here, `7f0fbf9` is [`34cc911`](https://github.com/mahanyasbaira/paydrill/commit/
 | `contracts` | `c12272b77334173c313ff2f52272d718d58cd81d` |
 
 ```sh
-git rev-parse 34cc911:packages/engine   # the code that made the reports
+git rev-parse 94be075:packages/engine   # the code that made the reports
 git rev-parse HEAD:packages/engine      # the code now
 ```
 
-If the two differ, the engine changed after the reports were recorded, and `git log 34cc911.. -- packages/engine` shows how.
+If the two differ, the engine changed after the reports were recorded, and `git log 94be075.. -- packages/engine` shows how.
 
 You can't compare against our private repository, so the link between the two ids is our word. So is the id in the reports, which our engine wrote when it ran. The transactions are on Stellar either way.
 
