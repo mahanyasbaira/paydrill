@@ -25,6 +25,8 @@ pnpm demo
 
 Open http://127.0.0.1:4200, pick a sample shop and press **Start drill**. The first start creates and funds throwaway testnet accounts, and each drill takes about a minute.
 
+![A finished live drill against Naive Shop: 10 passed, 5 mismatches](docs/screenshots/live-run.png)
+
 `pnpm demo` starts four local services: the web app (4200), the engine (4100), Careful Shop (4201) and Naive Shop (4202). Those ports have to be free. Press Ctrl+C to stop all of them.
 
 ### See a recorded run without the engine
