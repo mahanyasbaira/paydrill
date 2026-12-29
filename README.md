@@ -240,7 +240,7 @@ pnpm --filter @paydrill/web build
 
 ## Team
 
-Mahanyas Baira (web app, README) and Siddhartha Tikaigari (contracts, engine, command line tool, sample shops). Built for Stellar Hacks: Full Orbit.
+Mahanyas Baira (web app, README, later engine and shop fixes) and Siddhartha Tikaigari (contracts, engine, command line tool, sample shops). Siddhartha wrote the first contracts and engine, although those first commits are under Mahanyas's name. Built for Stellar Hacks: Full Orbit.
 
 ## License
 
