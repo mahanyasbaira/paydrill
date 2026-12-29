@@ -77,6 +77,20 @@ test("answers localhost origins and refuses other websites", async () => {
   }
 });
 
+test("answers the web app's preflight, but not another website's", async () => {
+  const preflight = (origin: string) =>
+    fetch(`${url}/api/runs`, {
+      method: "OPTIONS",
+      headers: { origin, "access-control-request-method": "POST" },
+    });
+  const { status, headers } = await preflight("http://127.0.0.1:4200");
+  expect(status).toBe(204);
+  expect(headers.get("access-control-allow-origin")).toBe("http://127.0.0.1:4200");
+  expect(headers.get("access-control-allow-methods")).toContain("POST");
+  expect(headers.get("access-control-allow-headers")).toContain("content-type");
+  expect((await preflight("https://evil.example")).status).toBe(403);
+});
+
 test("refuses a foreign Host header, which stops DNS rebinding", async () => {
   const status = await new Promise((resolve) =>
     request(`${url}/api/scenarios`, { headers: { host: "evil.example" } }, (response) => {
