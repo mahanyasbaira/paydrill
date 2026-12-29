@@ -38,6 +38,23 @@ test("the report shows verdicts, reasons and transaction links", () => {
   expect(text).toContain("1 passed, 1 failed, 1 skipped");
 });
 
+test("suggests a stopped event watcher only when money was paid and nobody was credited", () => {
+  const textFor = (...credits: [expected: string, observed: string][]) => {
+    const report = reportWith("fail");
+    report.results[0]!.credits = credits.map(([expected, observed]) => ({
+      customerId: "ann",
+      expected,
+      observed,
+    }));
+    return formatReport(report, (_, label) => label);
+  };
+  const hint = "its event watcher may be down";
+  expect(textFor(["5", "0"], ["0", "0"])).toContain(hint);
+  expect(textFor(["5", "0"], ["5", "5"])).not.toContain(hint);
+  expect(textFor(["0", "0"])).not.toContain(hint);
+  expect(textFor()).not.toContain(hint);
+});
+
 test("reads arguments, with or without pnpm's separator", () => {
   expect(readArgs(["--", "--target", "http://a", "--json"])).toEqual({
     help: false,
