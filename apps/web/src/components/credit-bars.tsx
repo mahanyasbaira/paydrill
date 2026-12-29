@@ -21,7 +21,7 @@ function CustomerBars({ credit: { customerId, expected, observed }, name }: { cr
       {name && <h4>{name}</h4>}
       <dl>
         <Bar label="Owed" value={expected} length={owed} kind="owed" />
-        <Bar label="Credited" value={observed} length={credited} kind="credited" />
+        <Bar label="Reported credit" value={observed} length={credited} kind="credited" />
         <div className="difference">
           <dt>Difference</dt>
           <dd>{describeDifference(expected, observed)}</dd>

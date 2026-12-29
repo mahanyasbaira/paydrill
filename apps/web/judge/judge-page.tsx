@@ -8,7 +8,7 @@ import { StatusIcon } from "../src/components/status.tsx";
 import { TopBar } from "../src/components/top-bar.tsx";
 import { defaultCase, type Case } from "../src/lib/cases.ts";
 import { copy } from "../src/lib/copy.ts";
-import { formatRunTime } from "../src/lib/report.ts";
+import { assetCode, describeTiming, formatRunTime } from "../src/lib/report.ts";
 import { countVerdicts, summarizeVerdicts, type ScenarioStatus } from "../src/lib/run-state.ts";
 import { muxLedger, naiveShop, recordings, type Recording } from "./recordings.ts";
 import { well } from "./film-files.ts";
@@ -84,10 +84,10 @@ export function JudgePage() {
           />
         </section>
 
-        <Heist shop={shop} onShop={setShop} />
         <Outside />
-        <Addresses open={open} />
         <Connect />
+        <Addresses open={open} />
+        <Heist shop={shop} onShop={setShop} />
         <Reading recording={recording} />
       </main>
       <footer className="page-footer">
@@ -101,7 +101,7 @@ export function JudgePage() {
 
 const KEY = [
   ["coin", "One gold coin", "Handled correctly, including when the right credit was nothing."],
-  ["empty", "Empty", "A customer was paid and never credited."],
+  ["empty", "Empty", "The ledger has the payment, and the shop reported no credit for it."],
   ["fake", "Grey slug", "Credited for a token that isn't the real asset."],
   ["extra", "Two coins", "Credited with a payment meant for a different id as well."],
 ] as const;
@@ -112,7 +112,7 @@ function Key() {
     <ul className="key" aria-label="How to read the tray">
       {KEY.map(([kind, name, meaning]) => (
         <li key={kind}>
-          <img src={well(kind)} alt="" width={400} height={312} loading="lazy" />
+          <img src={well(kind)} alt="" width={400} height={312} loading="lazy" onError={({ currentTarget }) => (currentTarget.hidden = true)} />
           <h3>{name}</h3>
           <p>{meaning}</p>
         </li>
@@ -121,20 +121,25 @@ function Key() {
   );
 }
 
-/** One result from a project that isn't ours. A pass here covers these cases and nothing more. */
+const WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+
+/** Shows that the drill works with software that isn't ours. A pass covers these cases and nothing more. */
 function Outside() {
   const { report, file, fileName } = muxLedger;
+  const { pass, skipped } = countVerdicts(report.results.map((result) => ({ result })));
   return (
     <section className="columns" aria-labelledby="outside-heading">
-      <h2 id="outside-heading">It passed software we didn't write</h2>
+      <h2 id="outside-heading">
+        MuxLedger passed {pass} supported checks. {WORDS[skipped] ?? skipped} were skipped.
+      </h2>
       <div className="prose">
         <p>
-          MuxLedger is open-source invoicing for Stellar, built by someone else. We ran an unchanged copy on our own computer and drilled it
-          on {formatRunTime(report.startedAt)}: {summarizeVerdicts(countVerdicts(report.results.map((result) => ({ result }))))}.
+          MuxLedger is open-source invoicing for Stellar, built by someone else. We ran an unchanged copy on our own computer on{" "}
+          {formatRunTime(report.startedAt)}, to see whether Paydrill works with software we didn't write. Its team wasn't involved.
         </p>
         <p>
-          The skipped cases need classic account addresses, which it doesn't have, or withdrawals, which we didn't connect. It handled every
-          case it supports. That covers these cases only, and it isn't a security audit.
+          Four of the skipped cases need classic account addresses, which it doesn't have. The other needs withdrawals, which we didn't
+          connect. This covers these cases only, and it isn't a security audit.
         </p>
         <div className="actions">
           <a className="button button-gray" href={file} download={fileName}>
@@ -150,19 +155,30 @@ function Outside() {
 const COMMAND = "pnpm drill --target http://127.0.0.1:4500";
 
 function Connect() {
+  const code = assetCode(naiveShop.report) ?? "DRILL";
   return (
     <section className="columns" aria-labelledby="connect-heading">
-      <h2 id="connect-heading">Two endpoints, then decide whether to ship</h2>
+      <h2 id="connect-heading">Connect a test copy: two endpoints and our test asset</h2>
       <div className="prose">
-        <p>Add these to a testnet copy of your system. Leave out any address you don't support, and those cases are skipped.</p>
+        <p>
+          <strong>Accept the test asset first.</strong> Setup creates it, called {code}. A classic account (an M or G address) needs a
+          trustline to it before it can be paid. A W address doesn't.
+        </p>
+        <p>
+          Then add these to a testnet copy of your system. Every address is optional, and so are <code>acceptsMuxedId</code> and{" "}
+          <code>withdrawals</code>. The cases that need what you leave out are skipped. Offer withdrawals only on a test
+          system, because the drill tries to take everything.
+        </p>
         <Exchange
           request="POST /drill/customers"
           about="Creates a customer and returns their deposit addresses."
           body={`{ "customerId": "drill-1" }`}
           answer={`{ "w": "W…", "m": "M…",
-  "g": { "address": "G…", "memoId": "42" },
+  "g": { "address": "G…", "memoId": "42",
+         "acceptsMuxedId": true },
+  "withdrawals": true,
   "asset": { "contractId": "C…",
-             "code": "USDC", "issuer": "G…" } }`}
+             "code": "${code}", "issuer": "G…" } }`}
         />
         <Exchange
           request="GET /drill/customers/drill-1/balance"
@@ -175,7 +191,11 @@ function Connect() {
             <IconCopy size={18} stroke={1.75} aria-hidden />
           </button>
         </div>
-        <p>A mismatch means a customer would have been credited the wrong amount, so fix it before you release.</p>
+        <p>4500 is the port our example adapter listens on. Use your own system's address if it answers these itself.</p>
+        <p>
+          Read each mismatch before you release. It can be a wrong amount, a missing credit, or one that came later than the time the run
+          allows.
+        </p>
       </div>
     </section>
   );
@@ -195,10 +215,10 @@ function Exchange({ request, about, body, answer }: { request: string; about: st
 }
 
 const MEANINGS: [ScenarioStatus, string][] = [
-  ["pass", "Passed. Every customer we watched was credited exactly what they were owed."],
-  ["fail", "Mismatch. The shop reported more or less than a customer was owed, or took longer than 45 seconds to credit it."],
+  ["pass", "Passed. Every customer we watched had exactly what they were owed when the case was read."],
+  ["fail", "Mismatch. A balance the shop reported wasn't what the customer was owed. Each case says by how much. A credit that comes after the time limit counts too."],
   ["error", "Unavailable. The check couldn't finish, so it says nothing about the shop."],
-  ["skipped", "Skipped. The shop doesn't offer the kind of address this case needs."],
+  ["skipped", "Skipped. The case needs an address, or an option like withdrawals, that the shop doesn't offer."],
 ];
 
 function Reading({ recording: { report } }: { recording: Recording }) {
@@ -215,6 +235,9 @@ function Reading({ recording: { report } }: { recording: Recording }) {
             </li>
           ))}
         </ul>
+        <p>
+          {describeTiming(report)} A credit that changes after that isn't in this report, so a pass can't rule out a late second credit.
+        </p>
         <p>
           A transaction link proves what happened on Stellar. The credited amount is what the shop says about itself, because Paydrill can't
           read its database. We only watched the customers made for each case, and a pass isn't a security audit.

@@ -13,6 +13,15 @@ export function formatStroopCount(value: string): string {
   return stroops === null ? value : groupDigits(stroops);
 }
 
+/** "19430938" -> "1.9430938". Exact, because it only moves the point. A stroop is 0.0000001 of any Stellar asset. */
+export function formatTokens(value: string): string {
+  const stroops = parseStroops(value);
+  if (stroops === null) return value;
+  const digits = (stroops < 0n ? -stroops : stroops).toString().padStart(8, "0");
+  const decimals = digits.slice(-7).replace(/0+$/, "");
+  return `${stroops < 0n ? "-" : ""}${groupDigits(BigInt(digits.slice(0, -7)))}${decimals && `.${decimals}`}`;
+}
+
 export type CreditComparison =
   | { kind: "match" }
   | { kind: "short" | "over"; byStroops: bigint }
