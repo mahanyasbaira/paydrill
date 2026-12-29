@@ -21,6 +21,7 @@ export const largeId: Scenario = {
   id: "large-id",
   title: "Id above 2^53",
   why: "Ids are 64-bit. Read as a JavaScript number, a large id is rounded, and the money goes to a neighbour or to nobody.",
+  unassigned: true,
   async run({ newCustomer, payments, nextAmount }) {
     const customer = await newCustomer();
     const target = depositRoutes(customer)

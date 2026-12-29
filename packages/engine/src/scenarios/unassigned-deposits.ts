@@ -12,6 +12,7 @@ export const noId: Scenario = {
   id: "no-id",
   title: "Plain contract address with no id",
   why: "Without an id nobody can tell whose money it is. Guessing gives it to the wrong customer.",
+  unassigned: true,
   run: (context) =>
     expectNobodyCredited(context, async (victim) => {
       if (!victim.contract) {
@@ -27,6 +28,7 @@ export const unknownId: Scenario = {
   id: "unknown-id",
   title: "Id that belongs to nobody",
   why: "Customers mistype and reuse old addresses. The money must wait for a person, not land on someone else.",
+  unassigned: true,
   run: (context) =>
     expectNobodyCredited(context, async (victim) => {
       const sent: string[] = [];

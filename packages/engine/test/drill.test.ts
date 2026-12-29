@@ -1,6 +1,9 @@
 import type { DrillEvent, DrillReport, Verdict } from "@paydrill/shared";
 import { afterEach, expect, test } from "vitest";
 import { runDrill } from "../src/drill.ts";
+import { sleep } from "../src/network.ts";
+import { SCENARIOS } from "../src/scenarios/index.ts";
+import type { ScenarioContext, ScenarioOutcome } from "../src/scenarios/scenario.ts";
 import {
   ASSET,
   creditExactly,
@@ -124,6 +127,71 @@ test("two customers with each other's money fail, even though the total is right
     result.credits.reduce((sum, credit) => sum + BigInt(credit[field]), 0n);
   expect(total("observed")).toBe(total("expected"));
   expect(withVerdict(report, "fail")).toEqual(["two-customers-one-transaction"]);
+});
+
+/** Drills the no-id scenario next to another one, with control over when each step happens. */
+async function drillNoId(
+  credit: Parameters<typeof startFakeTarget>[0],
+  neighbour: (context: ScenarioContext, stopTarget: () => void) => Promise<ScenarioOutcome>,
+  delayMs = 0,
+) {
+  const target = await startFakeTarget(credit);
+  closers.push(target.close);
+  const events: DrillEvent[] = [];
+  const report = await runDrill({
+    targetUrl: target.url,
+    lanes: [
+      {
+        ...target.lane,
+        async payContract(contractId, amount) {
+          await sleep(delayMs);
+          return target.lane.payContract(contractId, amount);
+        },
+      },
+    ],
+    ledger: target.ledger,
+    asset: ASSET,
+    timing: TIMING,
+    scenarios: [
+      SCENARIOS.find(({ id }) => id === "no-id")!,
+      { id: "neighbour", title: "", why: "", run: (context) => neighbour(context, target.close) },
+    ],
+    onEvent: (event) => events.push(event),
+  });
+  return { events, noId: report.results[0]!, neighbour: report.results[1]! };
+}
+
+test("a deposit with no id that goes to the newest customer is caught in someone else's balance", async () => {
+  const { events, noId, neighbour } = await drillNoId(
+    (customers, deposit) =>
+      creditExactly(customers, { ...deposit, id: deposit.id ?? customers.at(-1)!.id }),
+    async ({ newCustomer, nextAmount, payments }) => {
+      await sleep(50); // so that this customer is the newest
+      const { customerId, addresses } = await newCustomer();
+      const amount = nextAmount();
+      await payments.pay(addresses.w!, amount);
+      return { sent: "", expected: [{ customerId, amount }] };
+    },
+    250, // after the neighbour's own balance was judged
+  );
+  expect(noId.verdict).toBe("fail");
+  expect(noId.detail).toMatch(/drill-\w+-neighbour-1 was credited \d+ stroops of it/);
+  expect(neighbour.verdict).toBe("pass");
+  // Nobody watching the run may see it pass first.
+  const shown = events.flatMap((event) =>
+    event.type === "scenario-finished" && event.result.id === "no-id" ? [event.result.verdict] : [],
+  );
+  expect(shown).toEqual(["fail"]);
+});
+
+test("without a last look at every balance, unassigned money proves nothing", async () => {
+  const { noId } = await drillNoId(creditExactly, async (_context, stopTarget) => {
+    await sleep(400); // the no-id scenario has passed by now
+    stopTarget();
+    return { sent: "", expected: [] };
+  });
+  expect(noId.verdict).toBe("error");
+  expect(noId.detail).toContain("could not read every customer's balance");
 });
 
 test("a second credit that arrives late is still caught", async () => {
