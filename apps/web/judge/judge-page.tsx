@@ -14,6 +14,7 @@ import { muxLedger, naiveShop, recordings, type Recording } from "./recordings.t
 import { well } from "./film-files.ts";
 import { Addresses } from "./addresses.tsx";
 import { Heist } from "./heist.tsx";
+import { SoundButton } from "./sound/sound-button.tsx";
 import { Tray } from "./tray.tsx";
 
 const REPOSITORY = "https://github.com/mahanyasbaira/paydrill";
@@ -44,6 +45,7 @@ export function JudgePage() {
   return (
     <>
       <TopBar home={<span className="wordmark">Paydrill</span>}>
+        <SoundButton />
         <a className="button button-text" href={REPOSITORY}>
           <IconBrandGithub size={18} stroke={1.75} aria-hidden />
           Source

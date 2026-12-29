@@ -6,6 +6,7 @@ import { formatStroopCount } from "../src/lib/amount.ts";
 import { explorerUrl } from "../src/lib/explorer.ts";
 import { FilmClip } from "./film-clip.tsx";
 import { clip, heistStill } from "./film-files.ts";
+import { cuesOfHeist } from "./sound/cues.ts";
 import { carefulShop, naiveShop, recordings, resultOf } from "./recordings.ts";
 
 const names = recordings.map(({ name }) => name);
@@ -73,10 +74,18 @@ export function Heist({ shop, onShop }: { shop: string; onShop: (name: string) =
           after={heistStill(state)}
           isOn={isSeen}
           isStill={isStill}
+          cues={cuesOfHeist(state === "naive")}
+          isInView={() => isMostlyVisible(stage.current)}
         />
       </div>
     </section>
   );
+}
+
+function isMostlyVisible(stage: HTMLElement | null) {
+  if (!stage) return false;
+  const { top, bottom, height } = stage.getBoundingClientRect();
+  return Math.min(bottom, window.innerHeight) - Math.max(top, 0) > Math.min(height, window.innerHeight) * 0.4;
 }
 
 function LedgerLink({ hash, children }: { hash: string; children: string }) {

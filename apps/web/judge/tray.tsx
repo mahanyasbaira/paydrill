@@ -8,6 +8,7 @@ import { FilmClip } from "./film-clip.tsx";
 import { clip, diveFrames, opening, still, wells } from "./film-files.ts";
 import { changeTo, repairedSoFar, type Phase, type ShopState, type TrayClip } from "./film.ts";
 import { carefulShop, naiveShop, recordings, resultOf } from "./recordings.ts";
+import { cuesOfTray } from "./sound/cues.ts";
 import { useDive } from "./use-dive.ts";
 
 const LEAD = "issuer-payment";
@@ -81,6 +82,8 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
             from={playing.from}
             isStill={isStill || playing.isDone}
             video={video}
+            cues={cuesOfTray(layout, playing.name)}
+            isInView={() => isWatched(section.current)}
           />
           <canvas ref={held} className="held" data-on={playing.isHeld || undefined} aria-hidden />
           <canvas ref={canvas} aria-hidden />

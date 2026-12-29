@@ -39,10 +39,10 @@ export function Addresses({ open }: { open: (id: string) => void }) {
           the first.
         </p>
         <div className="actions">
-          <button type="button" className="button button-gray" onClick={() => open("w-address")}>
+          <button type="button" className="button button-gray" data-opens-case onClick={() => open("w-address")}>
             Open this payment
           </button>
-          <button type="button" className="button button-gray" onClick={() => open("two-customers-one-transaction")}>
+          <button type="button" className="button button-gray" data-opens-case onClick={() => open("two-customers-one-transaction")}>
             Open the two customer case
           </button>
         </div>

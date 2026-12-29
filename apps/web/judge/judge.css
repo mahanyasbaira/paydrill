@@ -23,6 +23,14 @@
   max-width: none;
 }
 
+.top-bar .icon-button {
+  color: inherit;
+}
+
+.top-bar .icon-button:hover {
+  background: rgb(241 244 236 / 0.14);
+}
+
 .tray {
   position: relative;
   height: 320svh;

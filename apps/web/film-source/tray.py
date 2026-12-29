@@ -405,7 +405,7 @@ if is_heist:
         lift_out(slug, 1.75)
 for index, name in enumerate([] if is_heist else order):
     lands_at = 0.75 + index * 0.125
-    repaired_at = 0.75 + 0.14 * sorted(EMPTY | FAKE | DOUBLE, key=lambda n: places[n][0]).index(name) if name in EMPTY | FAKE | DOUBLE else 0
+    repaired_at = 0.75 + 0.14 * sorted(EMPTY | FAKE | DOUBLE, key=lambda n: places[n]).index(name) if name in EMPTY | FAKE | DOUBLE else 0
     if name not in EMPTY | FAKE or is_careful or is_repairing:
         coin = put(name, coin_mesh)
         if is_arriving:
