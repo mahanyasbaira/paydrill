@@ -90,9 +90,9 @@ flowchart LR
 |---|---|
 | `apps/web` | React app to start a drill, watch it live and read the report |
 | `packages/shared` | Types for events, results and reports, shared by both sides |
-| `packages/engine`, `packages/cli` | Runs the scenarios and serves the API (engine branch) |
-| `contracts` | Contracts the scenarios need, like the batch payer and the lookalike token (engine branch) |
-| `examples` | Sample targets (engine branch) |
+| `packages/engine`, `packages/cli` | Runs the scenarios and serves the API |
+| `contracts` | Contracts the scenarios need, like the batch payer and the lookalike token |
+| `examples` | Sample targets |
 
 Each run has its own address, `/runs/:id`. Opening it loads the saved report and then replays the run's events, so a refresh or a dropped connection doesn't lose results. Amounts stay strings or BigInt the whole way, never floats.
 
