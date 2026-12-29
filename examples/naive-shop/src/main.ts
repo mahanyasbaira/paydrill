@@ -1,27 +1,5 @@
 /** Naive Shop: a SAMPLE we wrote for Paydrill with mistakes on purpose, not a real company. */
-import {
-  CustomerList,
-  loadShopConfig,
-  loadVaultAdmin,
-  serveDrillProtocol,
-  vaultPayOut,
-  watchEvents,
-} from "@paydrill/shop-kit";
-import { eventFilter, NaiveLedger } from "./credit.ts";
+import { openNaiveShop } from "./shop.ts";
 
-const PORT = 4202;
-
-const config = loadShopConfig("NAIVE");
-const customers = new CustomerList();
-const ledger = new NaiveLedger(customers, config);
-
-await watchEvents(
-  config.rpcUrl,
-  eventFilter(config),
-  (event) => ledger.handle(event),
-  (problem) => process.stderr.write(`${problem}\n`),
-);
-const payOut = vaultPayOut(config, loadVaultAdmin("NAIVE"));
-serveDrillProtocol(customers, config, payOut).listen(PORT, "127.0.0.1", () =>
-  process.stdout.write(`Naive Shop (sample) ready on http://127.0.0.1:${PORT}\n`),
-);
+const { url } = await openNaiveShop(4202);
+process.stdout.write(`Naive Shop (sample) ready on ${url}\n`);
