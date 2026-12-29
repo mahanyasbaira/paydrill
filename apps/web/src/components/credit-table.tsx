@@ -1,46 +1,48 @@
 import type { CustomerCredit } from "@paydrill/shared";
-import { compareCredit, formatAmount, formatStroops, splitAtMismatch } from "../lib/amount.ts";
+import { compareCredit, describeDifference, formatStroopCount, splitAtMismatch } from "../lib/amount.ts";
 
 export function CreditTable({ credits, title }: { credits: CustomerCredit[]; title: string }) {
   return (
-    <table className="credits">
-      <caption className="visually-hidden">Expected and observed credit for: {title}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Customer</th>
-          <th scope="col">Expected</th>
-          <th scope="col">Observed</th>
-        </tr>
-      </thead>
-      <tbody>
-        {credits.map((credit) => (
-          <CreditRow key={credit.customerId} credit={credit} />
-        ))}
-      </tbody>
-    </table>
+    <>
+      <table className="credits">
+        <caption className="visually-hidden">Intended and reported credit in stroops for: {title}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Customer</th>
+            <th scope="col">Intended</th>
+            <th scope="col">Reported</th>
+            <th scope="col">Difference</th>
+          </tr>
+        </thead>
+        <tbody>
+          {credits.map((credit) => (
+            <CreditRow key={credit.customerId} credit={credit} />
+          ))}
+        </tbody>
+      </table>
+      <p className="source">Reported credit comes from the target's own balance endpoint.</p>
+    </>
   );
 }
 
 function CreditRow({ credit: { customerId, expected, observed } }: { credit: CustomerCredit }) {
-  const comparison = compareCredit(expected, observed);
-  const expectedAmount = formatAmount(expected);
-  const observedAmount = formatAmount(observed);
-  const [same, different] = comparison.kind === "match" ? [observedAmount, ""] : splitAtMismatch(expectedAmount, observedAmount);
+  const isMatch = compareCredit(expected, observed).kind === "match";
+  const intended = formatStroopCount(expected);
+  const reported = formatStroopCount(observed);
+  const [same, different] = isMatch ? [reported, ""] : splitAtMismatch(intended, reported);
 
   return (
     <tr>
       <th scope="row">{customerId}</th>
-      <td data-label="Expected">{expectedAmount}</td>
-      <td data-label="Observed">
+      <td data-label="Intended">{intended}</td>
+      <td data-label="Reported">
         <span>
           {same}
           {different && <mark>{different}</mark>}
         </span>
-        {comparison.kind !== "match" && (
-          <span className="difference">
-            {comparison.kind === "unreadable" ? "Not a whole number of stroops" : `${formatStroops(comparison.byStroops)} ${comparison.kind}`}
-          </span>
-        )}
+      </td>
+      <td data-label="Difference" className={isMatch ? undefined : "difference"}>
+        {describeDifference(expected, observed)}
       </td>
     </tr>
   );

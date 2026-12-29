@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRun, type Connection } from "../hooks/use-run.ts";
 import { homePath } from "../lib/route.ts";
-import { countVerdicts, scenarioStatus, type RunState } from "../lib/run-state.ts";
+import { countVerdicts, scenarioStatus, summarizeVerdicts, type RunState } from "../lib/run-state.ts";
 import { Link } from "./link.tsx";
 import { Notice } from "./notice.tsx";
 import { ScenarioList, scenarioAnchor } from "./scenario-list.tsx";
@@ -18,7 +18,7 @@ function headline(run: RunState): string {
   if (run.phase === "loading") return "Loading the run";
   if (run.phase === "running") return "Drill running";
   if (run.phase === "failed") return "The drill stopped early";
-  if (fail > 0) return `${plural(fail, "scenario")} failed`;
+  if (fail > 0) return `${plural(fail, "scenario")} didn't match`;
   if (error > 0) return `${plural(error, "scenario")} couldn't be checked`;
   return pass > 0 ? "Every scenario that ran passed" : "Nothing was tested";
 }
@@ -26,15 +26,7 @@ function headline(run: RunState): string {
 function progress(run: RunState): string {
   const finished = run.scenarios.filter((scenario) => scenario.result).length;
   if (run.phase !== "finished") return `${finished} of ${run.scenarios.length} scenarios finished`;
-  const counts = countVerdicts(run.scenarios);
-  return [
-    `${counts.pass} passed`,
-    `${counts.fail} failed`,
-    counts.error > 0 && `${counts.error} couldn't be checked`,
-    counts.skipped > 0 && `${counts.skipped} skipped`,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  return summarizeVerdicts(countVerdicts(run.scenarios));
 }
 
 export function RunView({ runId, navigate }: RunViewProps) {
@@ -101,7 +93,7 @@ export function RunView({ runId, navigate }: RunViewProps) {
         <h2 id="results-heading">Results</h2>
         {run.scenarios.length > 0 ? (
           <>
-            <p className="hint">Amounts are in units of the test asset. One stroop is 0.0000001.</p>
+            <p className="hint">Amounts are in stroops. One stroop is 0.0000001 of the test asset.</p>
             <ScenarioList run={run} />
           </>
         ) : (

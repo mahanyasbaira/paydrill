@@ -118,6 +118,7 @@ code {
 
 .hint,
 .why,
+.source,
 .empty {
   color: var(--muted);
 }
@@ -498,12 +499,12 @@ legend {
   overflow-wrap: anywhere;
 }
 
-.credits th:nth-child(2) {
-  width: 28%;
+.credits th:nth-child(n + 2) {
+  width: 20%;
 }
 
-.credits th:nth-child(3) {
-  width: 38%;
+.credits th:nth-child(4) {
+  width: 28%;
 }
 
 .credits thead th {
@@ -535,9 +536,12 @@ legend {
   font-weight: 700;
 }
 
-.difference {
-  display: block;
+.credits td.difference {
   color: var(--danger);
+  font-weight: 700;
+}
+
+.credits td:nth-child(4) {
   font-family: var(--sans);
 }
 
@@ -596,10 +600,6 @@ legend {
     content: attr(data-label);
     color: var(--muted);
     font-family: var(--sans);
-  }
-
-  .difference {
-    grid-column: 1 / -1;
   }
 }
 

@@ -12,8 +12,9 @@
     "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "dev", "vite.config.ts"]
+  "include": ["src", "dev", "judge", "vite.config.ts", "vite.judge.config.ts"]
 }

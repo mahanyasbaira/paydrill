@@ -118,10 +118,22 @@ export function scenarioStatus(scenario: ScenarioProgress, phase: RunState["phas
   return isOver ? "not-run" : "waiting";
 }
 
-export function countVerdicts(scenarios: ScenarioProgress[]): Record<Verdict, number> {
+export function countVerdicts(scenarios: Pick<ScenarioProgress, "result">[]): Record<Verdict, number> {
   const counts: Record<Verdict, number> = { pass: 0, fail: 0, error: 0, skipped: 0 };
   for (const { result } of scenarios) if (result) counts[result.verdict] += 1;
   return counts;
+}
+
+/** "10 passed, 5 mismatches". Unavailable and skipped only show up when there are any. */
+export function summarizeVerdicts({ pass, fail, error, skipped }: Record<Verdict, number>): string {
+  return [
+    `${pass} passed`,
+    `${fail} ${fail === 1 ? "mismatch" : "mismatches"}`,
+    error > 0 && `${error} unavailable`,
+    skipped > 0 && `${skipped} skipped`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 const eventTypes = new Set<string>([

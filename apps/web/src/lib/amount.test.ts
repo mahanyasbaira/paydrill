@@ -1,28 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { compareCredit, formatAmount, formatStroops, parseStroops, splitAtMismatch } from "./amount.ts";
+import { compareCredit, describeDifference, formatStroopCount, formatStroops, parseStroops, splitAtMismatch } from "./amount.ts";
 
-describe("formatAmount", () => {
+describe("formatStroopCount", () => {
   it.each([
-    ["0", "0.0000000"],
-    ["1", "0.0000001"],
-    ["10000000", "1.0000000"],
-    ["12345678901", "1,234.5678901"],
-    ["-15000000", "-1.5000000"],
-    ["-1", "-0.0000001"],
-  ])("formats %s stroops as %s", (stroops, expected) => {
-    expect(formatAmount(stroops)).toBe(expected);
-  });
-
-  it("keeps every digit above 2^53 and at the i128 limit", () => {
-    expect(formatAmount("9007199254740993")).toBe("900,719,925.4740993");
-    expect(formatAmount("170141183460469231731687303715884105727")).toBe(
-      "17,014,118,346,046,923,173,168,730,371,588.4105727",
-    );
+    ["0", "0"],
+    ["13372997", "13,372,997"],
+    ["9007199254740993", "9,007,199,254,740,993"],
+    ["170141183460469231731687303715884105727", "170,141,183,460,469,231,731,687,303,715,884,105,727"],
+  ])("groups %s as %s", (stroops, expected) => {
+    expect(formatStroopCount(stroops)).toBe(expected);
   });
 
   it("shows unreadable values as they came instead of guessing", () => {
-    expect(formatAmount("1.5")).toBe("1.5");
-    expect(formatAmount("")).toBe("");
+    expect(formatStroopCount("1.5")).toBe("1.5");
+    expect(formatStroopCount("")).toBe("");
+  });
+});
+
+describe("describeDifference", () => {
+  it("says how much is missing, extra or unreadable", () => {
+    expect(describeDifference("13372997", "0")).toBe("13,372,997 stroops short");
+    expect(describeDifference("0", "1")).toBe("1 stroop over");
+    expect(describeDifference("5", "5")).toBe("None");
+    expect(describeDifference("5", "1e2")).toBe("Not a whole number of stroops");
   });
 });
 

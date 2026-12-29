@@ -7,15 +7,16 @@ import {
   IconCircleXFilled,
   IconLoader2,
 } from "@tabler/icons-react";
-import type { ScenarioInfo } from "@paydrill/shared";
+import type { ScenarioInfo, ScenarioResult } from "@paydrill/shared";
+import { developerCheck } from "../lib/developer-checks.ts";
 import { scenarioStatus, type RunState, type ScenarioProgress, type ScenarioStatus } from "../lib/run-state.ts";
 import { CreditTable } from "./credit-table.tsx";
 import { Transactions } from "./transactions.tsx";
 
 const statusDisplay: Record<ScenarioStatus, { label: string; Icon: typeof IconCircle }> = {
   pass: { label: "Passed", Icon: IconCircleCheckFilled },
-  fail: { label: "Failed", Icon: IconCircleXFilled },
-  error: { label: "Couldn't check", Icon: IconAlertTriangleFilled },
+  fail: { label: "Mismatch", Icon: IconCircleXFilled },
+  error: { label: "Unavailable", Icon: IconAlertTriangleFilled },
   skipped: { label: "Skipped", Icon: IconCircleMinus },
   running: { label: "Running", Icon: IconLoader2 },
   waiting: { label: "Waiting", Icon: IconCircle },
@@ -49,23 +50,50 @@ export function ScenarioList({ run }: { run: RunState }) {
   );
 }
 
+/** The same rows for a saved report, where every result is already in. */
+export function RecordedScenarios({ results }: { results: ScenarioResult[] }) {
+  return (
+    <ol className="scenarios">
+      {results.map((result) => (
+        <ScenarioRow
+          key={result.id}
+          scenario={{ info: result, started: true, txHashes: result.txHashes, result }}
+          status={result.verdict}
+        />
+      ))}
+    </ol>
+  );
+}
+
+export function VerdictLabel({ status }: { status: ScenarioStatus }) {
+  const { label, Icon } = statusDisplay[status];
+  return (
+    <p className="verdict">
+      <Icon size={20} stroke={2} aria-hidden />
+      {label}
+    </p>
+  );
+}
+
 function ScenarioRow({ scenario, status }: { scenario: ScenarioProgress; status: ScenarioStatus }) {
   const { info, result, txHashes } = scenario;
-  const { label, Icon } = statusDisplay[status];
+  const check = developerCheck(info.id);
   return (
     <li id={scenarioAnchor(info.id)} className="scenario" data-status={status} tabIndex={-1}>
       <div className="scenario-heading">
         <h3>{info.title}</h3>
-        <p className="verdict">
-          <Icon size={20} stroke={2} aria-hidden />
-          {label}
-        </p>
+        <VerdictLabel status={status} />
       </div>
       {result && <p className="detail">{result.detail}</p>}
       {result && result.credits.length > 0 && <CreditTable credits={result.credits} title={info.title} />}
       <p className="why">
         <strong>Why it matters.</strong> {info.why}
       </p>
+      {result && check && (
+        <p className="check">
+          <strong>What to check.</strong> {check}
+        </p>
+      )}
       {txHashes.length > 0 && <Transactions hashes={txHashes} />}
     </li>
   );

@@ -1,0 +1,62 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { developerCheck } from "./developer-checks.ts";
+import { explorerUrl } from "./explorer.ts";
+import { formatRunTime, readReport } from "./report.ts";
+import { countVerdicts, summarizeVerdicts } from "./run-state.ts";
+
+const evidenceFolder = new URL("../../../../docs/evidence/", import.meta.url);
+const evidence = readdirSync(evidenceFolder)
+  .filter((name) => name.endsWith(".json"))
+  .map((name) => ({ name, json: JSON.parse(readFileSync(new URL(name, evidenceFolder), "utf8")) as unknown }));
+
+describe("saved evidence", () => {
+  it.each(evidence)("$name reads completely, old or new", ({ json }) => {
+    const report = readReport(json);
+    expect(report.results.length).toBeGreaterThanOrEqual(12);
+    expect(report.results).toEqual((json as { results: unknown }).results);
+    expect(formatRunTime(report.startedAt)).toMatch(/2026, \d\d:\d\d UTC$/);
+    for (const { id, txHashes } of report.results) {
+      expect(developerCheck(id), id).not.toBeNull();
+      expect(txHashes.every((hash) => explorerUrl(hash) !== null)).toBe(true);
+    }
+  });
+});
+
+describe("readReport", () => {
+  const result = { id: "w-address", verdict: "pass", credits: [{ customerId: "a", expected: "5", observed: "5" }] };
+
+  it("leaves missing metadata missing", () => {
+    const report = readReport({ results: [result] });
+    expect(report.metadata).toEqual({ asset: null, engineCommit: null });
+    expect(report.finishedAt).toBeNull();
+    expect(formatRunTime(report.startedAt)).toBe("Time not recorded");
+  });
+
+  it("reads metadata when a newer engine wrote it", () => {
+    const report = readReport({ results: [], metadata: { asset: "DRILL:GABC", engineCommit: "839ef81" } });
+    expect(report.metadata).toEqual({ asset: "DRILL:GABC", engineCommit: "839ef81" });
+  });
+
+  it("shows a verdict it doesn't know as unavailable, never as a pass or a mismatch", () => {
+    const report = readReport({ results: [{ ...result, verdict: "partial" }, { ...result, verdict: undefined }] });
+    expect(report.results.map(({ verdict }) => verdict)).toEqual(["error", "error"]);
+  });
+
+  it("drops credits it can't read instead of showing blanks", () => {
+    const report = readReport({ results: [{ ...result, credits: [{ customerId: "a", expected: 5 }, null] }] });
+    expect(report.results[0]?.credits).toEqual([]);
+  });
+
+  it.each([null, [], "x", {}, { results: {} }])("rejects %j", (value) => {
+    expect(() => readReport(value)).toThrow("isn't a Paydrill report");
+  });
+});
+
+describe("summarizeVerdicts", () => {
+  it("keeps unavailable and skipped apart from mismatches", () => {
+    const verdicts = ["pass", "fail", "error", "skipped", "skipped"].map((verdict) => ({ verdict }));
+    const counts = countVerdicts(readReport({ results: verdicts }).results.map((result) => ({ result })));
+    expect(summarizeVerdicts(counts)).toBe("1 passed, 1 mismatch, 1 unavailable, 2 skipped");
+  });
+});

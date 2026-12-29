@@ -9,6 +9,9 @@
     "dev:mock": "vite --mode mock",
     "build": "vite build",
     "preview": "vite preview",
+    "judge:dev": "vite --config vite.judge.config.ts",
+    "judge:build": "vite build --config vite.judge.config.ts",
+    "judge:preview": "vite preview --config vite.judge.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
