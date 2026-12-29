@@ -93,7 +93,7 @@ POST /drill/customers
 
 Leave out any address you don't support. Those cases are skipped, they don't count against you.
 
-Your test copy has to accept the drill's own test asset, whose contract is `PAYDRILL_TOKEN` in `.env`. If you offer a `g` address, that account also needs a trustline to the asset first, or the payment fails.
+Your test copy has to accept the drill's own test asset, which is `PAYDRILL_ASSET_CODE` and `PAYDRILL_ASSET_ISSUER` in `.env`. If you offer a `g` address, that account also needs a trustline to the asset first, or the payment fails.
 
 Run the drill on the same machine as your test copy. The report saves the target's URL, so check it for an internal hostname before you share it.
 
