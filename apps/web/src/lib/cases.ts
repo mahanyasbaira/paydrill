@@ -14,7 +14,8 @@ const GROUPS: [label: string, statuses: ScenarioStatus[]][] = [
   ["Mismatches", ["fail"]],
   ["Unavailable", ["error", "not-finished"]],
   ["Passed", ["pass"]],
-  ["Skipped", ["skipped", "not-run"]],
+  ["Skipped", ["skipped"]],
+  ["Not run", ["not-run"]],
 ];
 
 export const casesOf = (run: RunState): Case[] =>

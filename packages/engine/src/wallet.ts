@@ -30,6 +30,7 @@ export interface SubmittedTransaction {
   hash: string;
   succeeded: boolean;
   resultCode: string;
+  ledger: number;
   returnValue?: xdr.ScVal;
 }
 
@@ -45,6 +46,7 @@ export class TransactionFailedError extends Error {
  */
 export class Wallet {
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly ledgers = new Map<string, number>();
 
   constructor(
     private readonly server: rpc.Server,
@@ -53,6 +55,11 @@ export class Wallet {
 
   get address(): string {
     return this.keypair.publicKey();
+  }
+
+  /** The ledger that recorded one of this wallet's transactions. */
+  ledgerOf(hash: string): number | undefined {
+    return this.ledgers.get(hash);
   }
 
   async submit(operations: BuiltOperation[], options: SubmitOptions = {}): Promise<string> {
@@ -75,7 +82,7 @@ export class Wallet {
     options: SubmitOptions = {},
   ): Promise<SubmittedTransaction> {
     const result = this.queue.then(() => this.buildAndSend(operations, options));
-    this.queue = result.catch(() => undefined);
+    this.queue = result.then(({ hash, ledger }) => this.ledgers.set(hash, ledger)).catch(() => undefined);
     return result;
   }
 
@@ -148,6 +155,7 @@ export class Wallet {
           hash,
           succeeded,
           resultCode: describeResult(response.resultXdr.result),
+          ledger: response.ledger,
           returnValue: succeeded ? response.returnValue : undefined,
         };
       }

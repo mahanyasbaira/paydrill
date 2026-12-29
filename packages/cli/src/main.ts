@@ -1,4 +1,11 @@
-import { loadConfig, messageOf, openTestnetLanes, runDrill } from "@paydrill/engine";
+import {
+  loadConfig,
+  messageOf,
+  openTestnetLanes,
+  openTestnetLedger,
+  readEngineCommit,
+  runDrill,
+} from "@paydrill/engine";
 import { readArgs, USAGE, type Args } from "./args.ts";
 import { print, printError, printProgress, printReport } from "./output.ts";
 import { exitCodeFor } from "./report.ts";
@@ -25,7 +32,10 @@ async function main(): Promise<number> {
     const report = await runDrill({
       targetUrl: args.target,
       lanes: await openTestnetLanes(config),
+      ledger: await openTestnetLedger(config),
       asset: config.asset,
+      amountSeed: args.amountSeed,
+      engineCommit: readEngineCommit(),
       onEvent: printProgress,
     });
     printReport(report, args.json);

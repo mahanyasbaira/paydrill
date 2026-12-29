@@ -13,8 +13,23 @@ export type Paint = (verdict: Verdict, text: string) => string;
 
 export function formatReport(report: DrillReport, paint: Paint): string {
   const blocks = report.results.map((result) => formatResult(result, paint));
-  return [`Paydrill report for ${report.targetUrl} (testnet)`, ...blocks, summary(report)].join(
-    "\n\n",
+  return [
+    `Paydrill report for ${report.targetUrl} (testnet)`,
+    ...blocks,
+    ...(creditedNobody(report) ? [WATCHER_HINT] : []),
+    summary(report),
+  ].join("\n\n");
+}
+
+const WATCHER_HINT =
+  "The target credited nobody in the whole run, so its event watcher may be down: check that it is running and reading testnet.";
+
+/** Money was paid and none of it arrived. The mismatches stand, but they probably share one cause. */
+function creditedNobody({ results }: DrillReport): boolean {
+  const credits = results.flatMap((result) => result.credits);
+  return (
+    credits.some(({ expected }) => expected !== "0") &&
+    credits.every(({ observed }) => observed === "0")
   );
 }
 

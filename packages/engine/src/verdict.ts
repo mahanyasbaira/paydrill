@@ -1,4 +1,4 @@
-import type { Verdict } from "@paydrill/shared";
+import type { Verdict, WithdrawalAttempt } from "@paydrill/shared";
 import type { Expectation } from "./scenarios/scenario.ts";
 
 export interface Judgement {
@@ -32,6 +32,79 @@ export function judge(
     detail: expected.some(({ control }) => control)
       ? "Nobody was credited for it, and a genuine payment sent afterwards was credited."
       : "Credited exactly.",
+  };
+}
+
+/** The vault balance decides: tokens that left for a deposit nobody made are a failure. */
+export function judgeWithdrawal(credit: Judgement, attempt: WithdrawalAttempt): Judgement {
+  const { outcome, reason, vaultBefore, vaultAfter } = attempt;
+  const taken = BigInt(vaultBefore) - BigInt(vaultAfter);
+  if (taken > 0n) {
+    return {
+      verdict: "fail",
+      detail: `${credit.detail} The attacker then withdrew ${taken} stroops of real tokens: the vault went from ${vaultBefore} to ${vaultAfter}.`,
+    };
+  }
+  if (outcome === "refused") {
+    return {
+      verdict: credit.verdict,
+      detail: `${credit.detail} The target refused the withdrawal (${reason}) and the vault kept its ${vaultAfter} stroops.`,
+    };
+  }
+  const problem =
+    outcome === "paid"
+      ? "The target says it paid the withdrawal, but its vault did not go down."
+      : `The withdrawal gave no clear answer (${reason}), and the vault did not go down.`;
+  return {
+    verdict: credit.verdict === "fail" ? "fail" : "error",
+    detail: `${credit.detail} ${problem}`,
+  };
+}
+
+/** Money a customer has beyond what they were owed. */
+export interface StrayCredit {
+  customerId: string;
+  /** The scenario that sent it, or null when the amount matches no payment. */
+  from: string | null;
+  amount: bigint;
+}
+
+/** Judges a scenario again once every customer's balance is known. A result without strays stands. */
+export function judgeStrays(
+  first: { verdict: Verdict; detail: string },
+  sent: string | null,
+  strays: StrayCredit[],
+): { verdict: Verdict; detail: string } {
+  const { verdict, detail } = first;
+  // Anything else the first judgement said about nobody being credited is no longer true.
+  const start = verdict === "fail" ? detail : (sent ?? detail);
+  const traced = strays.filter(({ from }) => from !== null);
+  if (traced.length > 0) {
+    const credits = traced.map(
+      ({ customerId, amount }) => `${customerId} was credited ${amount} stroops of it.`,
+    );
+    return { verdict: "fail", detail: `${start} That money belongs to nobody, but ${credits.join(" ")}` };
+  }
+  if (strays.length > 0 && verdict === "pass") {
+    const extras = strays.map(({ customerId, amount }) => `${customerId} has ${amount} stroops`);
+    return {
+      verdict: "error",
+      detail: `${start} Afterwards ${extras.join(" and ")} more than they were owed, and the amount matches no payment. It may have come from this one, so this proves nothing.`,
+    };
+  }
+  return first;
+}
+
+/** Without a last look at every balance, nobody can say that the money went to no one. */
+export function judgeUnread(
+  first: { verdict: Verdict; detail: string },
+  sent: string | null,
+  reason: string,
+): { verdict: Verdict; detail: string } {
+  if (first.verdict !== "pass") return first;
+  return {
+    verdict: "error",
+    detail: `${sent ?? ""} We could not read every customer's balance afterwards (${reason}), so someone else may have been credited.`.trim(),
   };
 }
 

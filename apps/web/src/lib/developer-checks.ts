@@ -14,6 +14,7 @@ const CHECKS: Record<string, string> = {
   "contract-call-to-memo-address": "Accept the id from an M address as well as from a memo, because contract calls can't carry a memo.",
   "path-payment": "Watch path payment operations, or the asset's transfer events, as well as plain payments.",
   "issuer-payment": "Listen for mint events as well as transfer events from your asset's contract.",
+  heist: "Check the asset's contract ID before crediting, and check the vault's real balance before paying anything out.",
 };
 
 /** One thing to look at in the deposit code, or null for a scenario newer than this page. */

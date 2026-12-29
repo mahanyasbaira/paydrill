@@ -21,3 +21,7 @@ it("has nothing to show for an empty run", () => {
   expect(groupCases([])).toEqual([]);
   expect(defaultCase([])).toBeUndefined();
 });
+
+it("doesn't call a case skipped when the drill never got to it", () => {
+  expect(ids([make("a", "skipped"), make("b", "not-run")])).toEqual([["Skipped", ["a"]], ["Not run", ["b"]]]);
+});

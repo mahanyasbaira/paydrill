@@ -29,11 +29,28 @@ export async function watchEvents(
   rpcUrl: string,
   filter: rpc.Api.EventFilter,
   onEvent: (event: TransferEvent) => void,
-  onError: (error: unknown) => void,
+  /** Told in one sentence what went wrong. Watching goes on either way. */
+  onProblem: (problem: string) => void,
 ): Promise<void> {
   const server = new rpc.Server(rpcUrl);
-  const { sequence } = await server.getLatestLedger();
-  let position: { startLedger: number } | { cursor: string } = { startLedger: sequence };
+  let position: { startLedger: number } | { cursor: string } = {
+    startLedger: await latestLedger(server, onProblem),
+  };
+
+  /** An event that breaks once breaks every time, so it is skipped, or no later deposit would be read. */
+  const handle = (event: rpc.Api.EventResponse) => {
+    try {
+      onEvent({
+        id: event.id,
+        txHash: event.txHash,
+        contractId: event.contractId?.contractId() ?? "",
+        topics: event.topic.map((topic) => scValToNative(topic)),
+        data: scValToNative(event.value),
+      });
+    } catch (error) {
+      onProblem(`Skipped event ${event.id} in transaction ${event.txHash}: ${error}`);
+    }
+  };
 
   const poll = async () => {
     let more = false;
@@ -43,22 +60,28 @@ export async function watchEvents(
         filters: [{ type: "contract", ...filter }],
         limit: PAGE_SIZE,
       });
-      // The cursor only moves on after every event on the page was handled.
-      for (const event of page.events) {
-        onEvent({
-          id: event.id,
-          txHash: event.txHash,
-          contractId: event.contractId?.contractId() ?? "",
-          topics: event.topic.map((topic) => scValToNative(topic)),
-          data: scValToNative(event.value),
-        });
-      }
+      page.events.forEach(handle);
       position = { cursor: page.cursor };
       more = page.events.length === PAGE_SIZE;
     } catch (error) {
-      onError(error);
+      onProblem(`Could not read events, will retry: ${error}`);
     }
     setTimeout(poll, more ? 0 : POLL_MS);
   };
   void poll();
+}
+
+/** The public RPC drops the odd request, and one of those must not stop a shop from starting. */
+async function latestLedger(
+  server: rpc.Server,
+  onProblem: (problem: string) => void,
+): Promise<number> {
+  for (;;) {
+    try {
+      return (await server.getLatestLedger()).sequence;
+    } catch (error) {
+      onProblem(`Could not read the latest ledger, will retry: ${error}`);
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    }
+  }
 }

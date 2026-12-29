@@ -3,7 +3,6 @@ import {
   depositRoutes,
   describe,
   expectNobodyCredited,
-  someStroops,
   type Scenario,
 } from "./scenario.ts";
 
@@ -15,7 +14,7 @@ export const lookalikeToken: Scenario = {
     expectNobodyCredited(context, async (victim) => {
       const sent: string[] = [];
       for (const route of depositRoutes(victim)) {
-        const amount = someStroops();
+        const amount = context.nextAmount();
         await context.payments.forge(route, amount);
         sent.push(`${amount} stroops to ${describe(route)}`);
       }
@@ -32,7 +31,7 @@ export const wrongIssuer: Scenario = {
       // Contracts can hold any asset. A classic account would first need a
       // trustline to our fake issuer, so M and G addresses cannot be tested here.
       const to = addressOf(victim, "w");
-      const amount = someStroops();
+      const amount = context.nextAmount();
       await context.payments.payWrongIssuer(to, amount);
       return `Sent ${amount} stroops of an asset with the same code from a different issuer to ${describe(to)}.`;
     }),

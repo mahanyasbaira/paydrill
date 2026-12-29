@@ -45,7 +45,7 @@ const startRun = (headers: Record<string, string> = {}, body = '{"targetUrl":"ht
   });
 
 test("lists the scenarios and labels both targets as samples", async () => {
-  expect(await (await fetch(`${url}/api/scenarios`)).json()).toHaveLength(15);
+  expect(await (await fetch(`${url}/api/scenarios`)).json()).toHaveLength(16);
   const targets = (await (await fetch(`${url}/api/targets`)).json()) as { description: string }[];
   expect(targets).toHaveLength(2);
   for (const { description } of targets) expect(description).toContain("sample shop we wrote");
@@ -110,7 +110,14 @@ test("rejects bad input", async () => {
   expect((await fetch(`${url}/api/runs/unknown/events`)).status).toBe(404);
 });
 
-test("limits how many drills run at once", async () => {
-  for (let run = 0; run < 3; run++) expect((await startRun()).status).toBe(201);
-  expect((await startRun()).status).toBe(429);
+test("runs one drill at a time and tells the second caller to wait", async () => {
+  expect((await startRun()).status).toBe(201);
+  const refused = await startRun();
+  expect(refused.status).toBe(429);
+  // The web app shows this text as it is.
+  expect(await refused.json()).toEqual({
+    error: "Another drill is already running. Wait for it to finish, then start this one.",
+  });
+  finish();
+  expect((await startRun()).status).toBe(201);
 });

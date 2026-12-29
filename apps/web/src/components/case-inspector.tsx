@@ -30,7 +30,9 @@ function SplitView({ cases, selected, onSelect, toolbar }: CaseInspectorProps) {
         <ResultStrip cases={cases} />
         {groupCases(cases).map((group) => (
           <div key={group.label} className="group" role="presentation">
-            <p className="group-label">{group.label}</p>
+            <p className="group-label" aria-hidden>
+              {group.label}
+            </p>
             {group.cases.map((item) => (
               <Tabs.Trigger key={item.info.id} value={item.info.id} className="row" data-case={item.info.id}>
                 <StatusIcon status={item.status} />

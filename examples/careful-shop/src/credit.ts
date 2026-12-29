@@ -16,8 +16,10 @@ export class CarefulLedger {
 
     // Payments straight from the issuer are reported as "mint", with no sender.
     const [name, ...rest] = event.topics;
-    const to = name === "transfer" ? rest[1] : name === "mint" ? rest[0] : undefined;
-    if (to !== this.config.vault && to !== this.config.account) return;
+    const [from, to] = name === "transfer" ? rest : name === "mint" ? [undefined, rest[0]] : [];
+    if (!this.isOurs(to)) return;
+    // Moving our own money between the vault and the account is not a deposit.
+    if (this.isOurs(from)) return;
 
     // One transaction can hold many deposits, so remember events, not transactions.
     if (this.handled.has(event.id)) return;
@@ -29,5 +31,9 @@ export class CarefulLedger {
     if (typeof id !== "bigint" || typeof amount !== "bigint" || amount <= 0n) return;
     const customer = this.customers.find(({ depositId }) => depositId === id);
     if (customer) customer.creditedStroops += amount;
+  }
+
+  private isOurs(address: unknown): boolean {
+    return address === this.config.vault || address === this.config.account;
   }
 }

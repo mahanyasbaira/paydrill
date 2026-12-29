@@ -26,8 +26,20 @@ export interface Payment {
 /** A deposit address on a classic account. */
 export type ClassicAddress = Extract<DepositAddress, { kind: "m" | "g" }>;
 
+/** What the ledger says, whatever the target claims. */
+export interface Ledger {
+  /** How much of the drill asset an account or contract holds. */
+  balanceOf(address: string): Promise<bigint>;
+  /** Whether this transaction is on the ledger and succeeded. */
+  confirms(txHash: string): Promise<boolean>;
+}
+
 /** Every way a scenario can send money. Each resolves once the ledger has it. */
 export interface Payments {
+  /** The account that sends the payments. */
+  readonly address: string;
+  /** The ledger that recorded a payment sent through this lane, if known. */
+  ledgerOf(txHash: string): number | undefined;
   pay(to: DepositAddress, amount: bigint): Promise<string>;
   /** Several payments in one transaction, through the batch-payer contract. */
   payTogether(payments: Payment[]): Promise<string>;
@@ -63,11 +75,15 @@ export function withId(to: DepositAddress, id: bigint): DepositAddress {
 }
 
 export class TestnetPayments implements Payments {
+  readonly address: string;
+
   constructor(
     private readonly wallet: Wallet,
     private readonly issuer: Wallet,
     private readonly config: EngineConfig,
-  ) {}
+  ) {
+    this.address = wallet.address;
+  }
 
   pay(to: DepositAddress, amount: bigint): Promise<string> {
     const { operation, options } = this.transfer(to, amount, this.config.asset);
@@ -96,6 +112,10 @@ export class TestnetPayments implements Payments {
     return this.wallet.submit([this.sacTransfer(this.config.asset, destination, amount)], {
       contractCall: true,
     });
+  }
+
+  ledgerOf(txHash: string): number | undefined {
+    return this.wallet.ledgerOf(txHash) ?? this.issuer.ledgerOf(txHash);
   }
 
   payByContractCall(to: DepositAddress, amount: bigint): Promise<string> {

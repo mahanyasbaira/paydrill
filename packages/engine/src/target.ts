@@ -1,14 +1,24 @@
 import { Asset, extractBaseAddress, MuxedAccount, Networks, StrKey } from "@stellar/stellar-sdk";
 
 const REQUEST_TIMEOUT_MS = 8_000;
+/** A payout has to reach the ledger before the target can answer. */
+const WITHDRAWAL_TIMEOUT_MS = 90_000;
 const MAX_RESPONSE_BYTES = 64 * 1024;
+const MAX_REASON_LENGTH = 200;
 const MAX_UINT64 = 2n ** 64n - 1n;
 
 /** An address with an id that tells the target whose deposit it is. */
 export type DepositAddress =
   | { kind: "w"; address: string; base: string; id: bigint }
   | { kind: "m"; address: string; base: string; id: bigint }
-  | { kind: "g"; address: string; base: string; id: bigint };
+  | {
+      kind: "g";
+      address: string;
+      base: string;
+      id: bigint;
+      /** The target says it reads the memo id from an M address too, as contract calls send it. */
+      acceptsMuxedId: boolean;
+    };
 
 export type DepositKind = DepositAddress["kind"];
 
@@ -17,8 +27,15 @@ export interface TargetCustomer {
   addresses: { [Kind in DepositKind]?: Extract<DepositAddress, { kind: Kind }> };
   /** The plain contract address, with nothing to say whose deposit it is. */
   contract?: string;
+  /** Whether customers can take money out through the drill protocol. */
+  withdrawals: boolean;
   asset: Asset;
 }
+
+/** What the target answered. Whether money moved is for the ledger to say. */
+export type WithdrawalAnswer =
+  | { outcome: "paid"; txHash: string }
+  | { outcome: "refused"; reason: string };
 
 export class TargetError extends Error {}
 
@@ -76,19 +93,57 @@ export class TargetClient {
     return BigInt(credited);
   }
 
-  private async request(path: string, init: RequestInit = {}): Promise<unknown> {
+  async withdraw(customerId: string, to: string, amount: bigint): Promise<WithdrawalAnswer> {
+    const path = `/drill/customers/${encodeURIComponent(customerId)}/withdrawals`;
+    const { status, body } = await this.send(
+      path,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ to, amountStroops: amount.toString() }),
+      },
+      WITHDRAWAL_TIMEOUT_MS,
+    );
+    if (status === 409) {
+      const { error } = asRecord(body, "refusal");
+      const reason = typeof error === "string" && error ? error : "no reason given";
+      return { outcome: "refused", reason: reason.slice(0, MAX_REASON_LENGTH) };
+    }
+    if (status !== 200) throw new TargetError(`POST ${path} returned HTTP ${status}`);
+    const { txHash } = asRecord(body, "withdrawal response");
+    if (typeof txHash !== "string" || !/^[0-9a-f]{64}$/.test(txHash)) {
+      throw new TargetError(`"txHash" is not a transaction hash: ${JSON.stringify(txHash)}`);
+    }
+    return { outcome: "paid", txHash };
+  }
+
+  private async request(path: string, init?: RequestInit): Promise<unknown> {
+    const { status, body } = await this.send(path, init);
+    if (status < 200 || status > 299) {
+      throw new TargetError(`${init?.method ?? "GET"} ${path} returned HTTP ${status}`);
+    }
+    return body;
+  }
+
+  /** Error pages need not be JSON, so their body is only parsed when it is. */
+  private async send(
+    path: string,
+    init: RequestInit = {},
+    timeoutMs = this.timeoutMs,
+  ): Promise<{ status: number; body: unknown }> {
     const label = `${init.method ?? "GET"} ${path}`;
     try {
       const response = await fetch(this.base + path, {
         ...init,
         redirect: "error",
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       const text = await readLimited(response);
-      if (!response.ok) throw new TargetError(`${label} returned HTTP ${response.status}`);
+      const { status } = response;
       try {
-        return JSON.parse(text);
+        return { status, body: JSON.parse(text) };
       } catch {
+        if (!response.ok) return { status, body: null };
         throw new TargetError(`${label} did not return JSON`);
       }
     } catch (error) {
@@ -96,7 +151,7 @@ export class TargetClient {
       const timedOut = error instanceof Error && error.name === "TimeoutError";
       throw new TargetError(
         timedOut
-          ? `${label} did not answer within ${this.timeoutMs / 1000} s`
+          ? `${label} did not answer within ${timeoutMs / 1000} s`
           : `${label} could not reach ${this.base}`,
         { cause: error },
       );
@@ -120,6 +175,7 @@ function parseCustomer(customerId: string, body: unknown): TargetCustomer {
   const customer: TargetCustomer = {
     customerId,
     addresses: {},
+    withdrawals: fields.withdrawals === true,
     asset: parseAsset(fields.asset),
   };
 
@@ -147,7 +203,7 @@ function parseCustomer(customerId: string, body: unknown): TargetCustomer {
     };
   }
   if (fields.g != null) {
-    const { address, memoId } = asRecord(fields.g, '"g"');
+    const { address, memoId, acceptsMuxedId } = asRecord(fields.g, '"g"');
     if (typeof address !== "string" || !StrKey.isValidEd25519PublicKey(address)) {
       throw new TargetError(`"g.address" is not a valid G address: ${JSON.stringify(address)}`);
     }
@@ -156,7 +212,16 @@ function parseCustomer(customerId: string, body: unknown): TargetCustomer {
         `"g.memoId" must be a string holding an unsigned 64-bit number, got ${JSON.stringify(memoId)}`,
       );
     }
-    customer.addresses.g = { kind: "g", address, base: address, id: BigInt(memoId) };
+    if (acceptsMuxedId != null && typeof acceptsMuxedId !== "boolean") {
+      throw new TargetError('"g.acceptsMuxedId" must be true or false');
+    }
+    customer.addresses.g = {
+      kind: "g",
+      address,
+      base: address,
+      id: BigInt(memoId),
+      acceptsMuxedId: acceptsMuxedId === true,
+    };
   }
   if (fields.contract != null) {
     if (typeof fields.contract !== "string" || !StrKey.isValidContract(fields.contract)) {

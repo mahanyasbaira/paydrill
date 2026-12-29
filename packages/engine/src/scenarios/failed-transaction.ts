@@ -1,4 +1,4 @@
-import { depositRoutes, describe, expectNobodyCredited, someStroops, type Scenario } from "./scenario.ts";
+import { depositRoutes, describe, expectNobodyCredited, type Scenario } from "./scenario.ts";
 
 export const failedTransaction: Scenario = {
   id: "failed-transaction",
@@ -8,7 +8,7 @@ export const failedTransaction: Scenario = {
     expectNobodyCredited(context, async (victim) => {
       const sent: string[] = [];
       for (const route of depositRoutes(victim)) {
-        const amount = someStroops();
+        const amount = context.nextAmount();
         await context.payments.payAndFail(route, amount);
         sent.push(`${amount} stroops to ${describe(route)}`);
       }

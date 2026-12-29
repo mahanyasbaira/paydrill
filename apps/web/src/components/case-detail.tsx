@@ -1,6 +1,7 @@
 import { IconCopy, IconExternalLink } from "@tabler/icons-react";
 import { isMock } from "../lib/api.ts";
 import type { Case } from "../lib/cases.ts";
+import { formatStroopCount } from "../lib/amount.ts";
 import { copy } from "../lib/copy.ts";
 import { developerCheck, explanation } from "../lib/developer-checks.ts";
 import { explorerUrl } from "../lib/explorer.ts";
@@ -14,7 +15,7 @@ export function CaseDetail({ item, hideTitle = false }: { item: Case; hideTitle?
   return (
     <div className="detail" data-status={status}>
       <header>
-        {!hideTitle && <h3>{info.title}</h3>}
+        {!hideTitle && <h3 tabIndex={-1}>{info.title}</h3>}
         <p className="verdict">
           <StatusIcon status={status} />
           <span aria-hidden>{statusDisplay[status].label}</span>
@@ -34,6 +35,15 @@ export function CaseDetail({ item, hideTitle = false }: { item: Case; hideTitle?
           <div>
             <dt>What to check</dt>
             <dd>{check}</dd>
+          </div>
+        )}
+        {result?.withdrawal && (
+          <div>
+            <dt>The vault</dt>
+            <dd>
+              Held {formatStroopCount(result.withdrawal.vaultBefore)} stroops before the withdrawal and{" "}
+              {formatStroopCount(result.withdrawal.vaultAfter)} after, read from the ledger.
+            </dd>
           </div>
         )}
         {txHashes.length > 0 && (

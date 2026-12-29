@@ -1,6 +1,12 @@
-import { CustomerList, type ShopConfig, type TransferEvent } from "@paydrill/shop-kit";
+import {
+  CustomerList,
+  transferTopics,
+  type ShopConfig,
+  type TransferEvent,
+} from "@paydrill/shop-kit";
+import { Asset, Keypair, Networks } from "@stellar/stellar-sdk";
 import { beforeEach, expect, test } from "vitest";
-import { NaiveLedger } from "../src/credit.ts";
+import { eventFilter, NaiveLedger } from "../src/credit.ts";
 
 /** Keeps the deliberate mistakes in place, since the demo depends on them. */
 
@@ -52,4 +58,20 @@ test("drops the second deposit in a transaction", () => {
 test("loses a payment from the issuer", () => {
   ledger.handle(event({ topics: ["mint", "CVAULT", "DRILL:GISSUER"] }));
   expect(credited()).toBe(0n);
+});
+
+test("accepts the right asset code from the wrong issuer", () => {
+  ledger.handle(event({ contractId: "COTHER", topics: ["transfer", "GPAYER", "CVAULT", "DRILL:GFAKE"] }));
+  expect(credited()).toBe(5n);
+});
+
+test("listens to every contract, and only for transfers", () => {
+  const account = Keypair.random().publicKey();
+  const vault = Asset.native().contractId(Networks.TESTNET); // any valid contract ID will do
+  const filter = eventFilter({ vault, account });
+  expect(filter).not.toHaveProperty("contractIds");
+  expect(filter.topics).toEqual([
+    transferTopics("transfer", vault),
+    transferTopics("transfer", account),
+  ]);
 });
