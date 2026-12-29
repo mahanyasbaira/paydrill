@@ -1,5 +1,6 @@
 import { IconBrandGithub, IconCopy, IconDownload } from "@tabler/icons-react";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Toaster } from "sonner";
 import { CaseInspector } from "../src/components/case-inspector.tsx";
 import { Segmented } from "../src/components/segmented.tsx";
@@ -13,6 +14,7 @@ import { muxLedger, naiveShop, recordings, type Recording } from "./recordings.t
 import { well } from "./film-files.ts";
 import { Addresses } from "./addresses.tsx";
 import { Heist } from "./heist.tsx";
+import { SoundButton } from "./sound/sound-button.tsx";
 import { Tray } from "./tray.tsx";
 
 const REPOSITORY = "https://github.com/mahanyasbaira/paydrill";
@@ -33,13 +35,17 @@ export function JudgePage() {
   const selected = cases.find(({ info }) => info.id === picked) ?? defaultCase(cases)!;
 
   const open = (id: string) => {
-    setPicked(id);
-    document.getElementById("cases")?.scrollIntoView();
+    // Rendered now, so the heading that takes the focus is the new one.
+    flushSync(() => setPicked(id));
+    const inspector = document.querySelector("#cases .inspector");
+    inspector?.scrollIntoView();
+    inspector?.querySelector<HTMLElement>(".detail h3")?.focus({ preventScroll: true });
   };
 
   return (
     <>
       <TopBar home={<span className="wordmark">Paydrill</span>}>
+        <SoundButton />
         <a className="button button-text" href={REPOSITORY}>
           <IconBrandGithub size={18} stroke={1.75} aria-hidden />
           Source

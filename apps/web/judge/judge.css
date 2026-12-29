@@ -1,9 +1,6 @@
 /* The opening: a pinned film of the tray, which the reader's own scrolling flies into. */
-html {
-  scroll-padding-top: 0;
-}
-
 :root {
+  scroll-padding-top: 20px;
   --stage: #07140e;
   --on-stage: #f1f4ec;
   --on-stage-soft: #c3d0c6;
@@ -26,8 +23,15 @@ html {
   max-width: none;
 }
 
+.top-bar .icon-button {
+  color: inherit;
+}
+
+.top-bar .icon-button:hover {
+  background: rgb(241 244 236 / 0.14);
+}
+
 .tray {
-  --dive: 0;
   position: relative;
   height: 320svh;
   background: var(--stage);
@@ -44,7 +48,6 @@ html {
   position: sticky;
   top: 0;
   height: 100svh;
-  min-height: 560px;
   overflow: clip;
 }
 
@@ -57,13 +60,13 @@ html {
   position: absolute;
   bottom: 0;
   left: 50%;
-  width: max(100%, 160svh, 896px);
+  width: max(100%, 160svh);
   aspect-ratio: 16 / 10;
   translate: -50% 0;
 }
 
 .film[data-layout="tall"] {
-  width: max(100%, 50svh, 280px);
+  width: max(100%, 50svh);
   aspect-ratio: 1 / 2;
 }
 
@@ -83,15 +86,19 @@ html {
   height: 100%;
 }
 
-.film > video {
+.film > video:not([data-phase="playing"]) {
   opacity: 0;
 }
 
-.film > video[data-on] {
-  opacity: 1;
+.film > .held {
+  display: none;
 }
 
-.film > canvas {
+.film > video[data-phase="waiting"] ~ .held[data-on] {
+  display: block;
+}
+
+.film > canvas:not(.held) {
   visibility: hidden;
 }
 
@@ -111,7 +118,7 @@ html {
 
 @media (hover: hover) {
   .stage:hover .lamp {
-    opacity: calc(1 - var(--dive) * 2);
+    opacity: calc(1 - var(--dive, 0) * 2);
   }
 }
 
@@ -178,8 +185,8 @@ html {
   display: grid;
   gap: 20px clamp(32px, 6vw, 96px);
   padding: clamp(76px, 11svh, 116px) clamp(16px, 4vw, 32px) 0;
-  opacity: calc(1 - var(--dive) * 6);
-  translate: 0 calc(var(--dive) * -140px);
+  opacity: calc(1 - var(--dive, 0) * 6);
+  translate: 0 calc(var(--dive, 0) * -140px);
   pointer-events: none;
 }
 
@@ -361,6 +368,28 @@ html {
   }
 }
 
+/* A phone on its side. Side by side, the words and the shop switch both fit. */
+@media (max-height: 480px) and (min-width: 640px) {
+  .opening {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    padding-block: 64px 40px;
+    /* The coins reach behind the words here. */
+    background: linear-gradient(rgb(7 20 14 / 0.86) 70%, transparent);
+  }
+
+  .opening h1 {
+    font-size: 2.25rem;
+  }
+
+  .opening-side {
+    align-content: start;
+  }
+
+  .opening-side p {
+    font-size: 1rem;
+  }
+}
+
 @media (max-width: 639px) {
   .opening {
     align-content: start;
@@ -380,7 +409,8 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .opening h1 :is(span, em) {
+  .opening h1 :is(span, em),
+  .opening h1:not([data-first]) em {
     animation: none;
   }
 }
@@ -457,7 +487,7 @@ html {
   object-fit: cover;
 }
 
-.heist-film > video:not([data-on]) {
+.heist-film > video:not([data-phase="playing"]) {
   opacity: 0;
 }
 

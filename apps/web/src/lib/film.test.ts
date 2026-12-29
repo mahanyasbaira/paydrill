@@ -3,7 +3,19 @@ import careful from "../../../../docs/evidence/careful-shop-matched.json";
 import naive from "../../../../docs/evidence/naive-shop-matched.json";
 import tallWells from "../../judge/film/wells-tall.json";
 import wideWells from "../../judge/film/wells-wide.json";
-import { diveAt, follow, frameAt, loadingOrder, nearestLoaded, scrolledThrough, turnBackFrom, WELLS } from "../../judge/film.ts";
+import {
+  changeTo,
+  diveAt,
+  follow,
+  frameAt,
+  framesToHold,
+  loadingOrder,
+  nearestLoaded,
+  REPAIR_SECONDS,
+  repairedSoFar,
+  scrolledThrough,
+  WELLS,
+} from "../../judge/film.ts";
 
 // The heist has a film of its own.
 const deposits = naive.results.filter(({ id }) => id !== "heist");
@@ -39,13 +51,30 @@ describe("the tray shows what the reports say", () => {
 });
 
 describe("changing shops halfway", () => {
+  const repair = { name: "repair", from: 0 } as const;
+
   it("turns back from where the clip got to", () => {
-    expect(turnBackFrom(0.5, 2.3)).toBeCloseTo(1.8);
+    const back = changeTo("naive", repairedSoFar(repair, "playing", 0.5));
+    expect(back.name).toBe("undo");
+    expect(back.from).toBeCloseTo(REPAIR_SECONDS - 0.5);
+    expect(back.isDone).toBe(false);
   });
 
-  it("starts from the beginning when the clip hasn't loaded", () => {
-    expect(turnBackFrom(0, NaN)).toBe(0);
-    expect(turnBackFrom(0, Infinity)).toBe(0);
+  it("carries on from the same picture when the turned back clip never started", () => {
+    const back = changeTo("naive", repairedSoFar(repair, "playing", 0.5));
+    const again = changeTo("careful", repairedSoFar(back, "waiting", 0));
+    expect(again.name).toBe("repair");
+    expect(again.from).toBeCloseTo(0.5);
+  });
+
+  it("plays nothing when the first change never started", () => {
+    expect(changeTo("naive", repairedSoFar(repair, "waiting", 0)).isDone).toBe(true);
+  });
+
+  it("plays the whole change once the last one is over", () => {
+    expect(changeTo("careful", repairedSoFar({ name: "arrive", from: 0 }, "over", 4))).toEqual({ name: "repair", from: 0, isDone: false });
+    expect(changeTo("naive", repairedSoFar(repair, "over", 0))).toEqual({ name: "undo", from: 0, isDone: false });
+    expect(changeTo("careful", repairedSoFar({ name: "undo", from: 1 }, "over", 0)).from).toBe(0);
   });
 });
 
@@ -88,6 +117,16 @@ describe("the dive", () => {
     const order = loadingOrder(90);
     expect(order.slice(0, 2)).toEqual([0, 89]);
     expect([...order].sort((a, b) => a - b)).toEqual(Array.from({ length: 90 }, (_, index) => index));
+  });
+
+  it("keeps the frame on screen first, then a coarse set, then its neighbours, within the room it has", () => {
+    const held = framesToHold(50, 90, 40);
+    expect(held[0]).toBe(50);
+    expect(held).toHaveLength(40);
+    expect(new Set(held).size).toBe(40);
+    expect(held).toEqual(expect.arrayContaining([0, 88, 45, 55]));
+    expect(framesToHold(89, 90, 1)).toEqual([89]);
+    expect([...framesToHold(3, 5, 40)].sort()).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("falls back to the closest loaded frame", () => {
