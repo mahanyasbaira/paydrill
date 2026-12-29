@@ -7,6 +7,7 @@
   "scripts": {
     "demo": "tsx scripts/demo.ts",
     "shops": "tsx scripts/demo.ts --shops-only",
+    "muxledger": "pnpm --filter @paydrill/muxledger-adapter start",
     "drill": "tsx packages/cli/src/main.ts",
     "setup:testnet": "pnpm --filter @paydrill/engine run setup",
     "typecheck": "pnpm -r typecheck && tsc -p scripts",
