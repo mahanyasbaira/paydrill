@@ -46,7 +46,29 @@ export function StartForm({ engine, initialUrl, navigate, onOffline }: StartForm
 
   return (
     <form className="start" onSubmit={submit} noValidate>
-      <label htmlFor={id}>Target URL</label>
+      {engine.status === "ready" && engine.targets.length > 0 && (
+        <fieldset>
+          <legend>Sample shops</legend>
+          <div className="list">
+            {engine.targets.map((target) => (
+              <label key={target.url} className="choice">
+                <span>
+                  <strong>{target.name}</strong>
+                  <span className="hint">{target.description}</span>
+                </span>
+                <input
+                  type="radio"
+                  name="sample-target"
+                  checked={targetUrl.trim() === target.url}
+                  onChange={() => change(target.url)}
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <label htmlFor={id}>{engine.status === "ready" && engine.targets.length > 0 ? "Or your own system" : "Your system"}</label>
       <input
         ref={input}
         id={id}
@@ -66,29 +88,8 @@ export function StartForm({ engine, initialUrl, navigate, onOffline }: StartForm
         </p>
       )}
       <p id={`${id}-hint`} className="hint">
-        The deposit system to test. It needs the two /drill endpoints from the README.
+        A testnet address with the two /drill endpoints from the README.
       </p>
-
-      {engine.status === "ready" && (
-        <fieldset>
-          <legend>Or use a sample target</legend>
-          {engine.targets.length === 0 && <p className="hint">The engine has no sample targets running.</p>}
-          {engine.targets.map((target) => (
-            <label key={target.url} className="target">
-              <input
-                type="radio"
-                name="sample-target"
-                checked={targetUrl.trim() === target.url}
-                onChange={() => change(target.url)}
-              />
-              <span>
-                <strong>{target.name}</strong>
-                <span className="target-description">{target.description}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
 
       {failure && (
         <Notice tone="problem" title="The drill didn't start">
@@ -97,7 +98,7 @@ export function StartForm({ engine, initialUrl, navigate, onOffline }: StartForm
         </Notice>
       )}
 
-      <button type="submit" className="button button-primary" disabled={isStarting || engine.status !== "ready"}>
+      <button type="submit" className="button button-solid button-large" disabled={isStarting || engine.status !== "ready"}>
         {isStarting ? "Starting drill" : "Start drill"}
       </button>
     </form>

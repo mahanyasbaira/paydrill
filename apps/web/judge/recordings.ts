@@ -2,6 +2,7 @@ import careful from "../../../docs/evidence/careful-shop-15-scenarios.json";
 import carefulFile from "../../../docs/evidence/careful-shop-15-scenarios.json?url";
 import naive from "../../../docs/evidence/naive-shop-15-scenarios.json";
 import naiveFile from "../../../docs/evidence/naive-shop-15-scenarios.json?url";
+import type { ScenarioResult } from "@paydrill/shared";
 import { readReport, type RecordedReport } from "../src/lib/report.ts";
 
 export interface Recording {
@@ -28,3 +29,8 @@ export const carefulShop: Recording = {
   file: carefulFile,
   fileName: "careful-shop-15-scenarios.json",
 };
+
+export const recordings: readonly Recording[] = [naiveShop, carefulShop];
+
+export const resultOf = ({ report }: Recording, id: string): ScenarioResult | undefined =>
+  report.results.find((result) => result.id === id);

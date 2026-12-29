@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareCredit, describeDifference, formatStroopCount, formatStroops, parseStroops, splitAtMismatch } from "./amount.ts";
+import { barLengths, compareCredit, describeDifference, formatStroopCount, formatStroops, parseStroops } from "./amount.ts";
 
 describe("formatStroopCount", () => {
   it.each([
@@ -51,10 +51,17 @@ describe("formatStroops", () => {
   });
 });
 
-describe("splitAtMismatch", () => {
-  it("marks from the first wrong digit", () => {
-    expect(splitAtMismatch("25.0000001", "25.0000000")).toEqual(["25.000000", "0"]);
-    expect(splitAtMismatch("25.0000000", "0.0000000")).toEqual(["", "0.0000000"]);
-    expect(splitAtMismatch("1.0000000", "1.0000000")).toEqual(["1.0000000", ""]);
+describe("barLengths", () => {
+  it("scales both bars to the longer amount", () => {
+    expect(barLengths("100", "100")).toEqual([1, 1]);
+    expect(barLengths("100", "0")).toEqual([1, 0]);
+    expect(barLengths("0", "100")).toEqual([0, 1]);
+    expect(barLengths("0", "0")).toEqual([0, 0]);
+    expect(barLengths("100", "200")).toEqual([0.5, 1]);
+  });
+
+  it("keeps one stroop visible next to a huge amount, and draws nothing for unreadable ones", () => {
+    expect(barLengths("170141183460469231731687303715884105727", "1")).toEqual([1, 0.01]);
+    expect(barLengths("5", "1e2")).toEqual([1, 0]);
   });
 });

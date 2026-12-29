@@ -1,216 +1,192 @@
+import { IconBrandGithub, IconCopy, IconDownload } from "@tabler/icons-react";
 import { useState } from "react";
-import type { ScenarioResult } from "@paydrill/shared";
-import { RecordedScenarios, VerdictLabel } from "../src/components/scenario-list.tsx";
-import { Transactions } from "../src/components/transactions.tsx";
-import { describeDifference, formatStroopCount } from "../src/lib/amount.ts";
-import { developerCheck } from "../src/lib/developer-checks.ts";
+import { Toaster } from "sonner";
+import { CaseInspector } from "../src/components/case-inspector.tsx";
+import { Segmented } from "../src/components/segmented.tsx";
+import { StatusIcon } from "../src/components/status.tsx";
+import { TopBar } from "../src/components/top-bar.tsx";
+import { defaultCase, type Case } from "../src/lib/cases.ts";
+import { copy } from "../src/lib/copy.ts";
 import { formatRunTime } from "../src/lib/report.ts";
-import { countVerdicts, summarizeVerdicts } from "../src/lib/run-state.ts";
-import { carefulShop, naiveShop, type Recording } from "./recordings.ts";
+import { countVerdicts, summarizeVerdicts, type ScenarioStatus } from "../src/lib/run-state.ts";
+import { naiveShop, recordings, resultOf, type Recording } from "./recordings.ts";
+import { Replay } from "./replay.tsx";
 
 const REPOSITORY = "https://github.com/mahanyasbaira/paydrill";
-const recordings = [naiveShop, carefulShop];
+const LEAD = "issuer-payment";
+const names = recordings.map(({ name }) => name);
 
-const resultOf = ({ report }: Recording, id: string) => report.results.find((result) => result.id === id);
-
-const tally = ({ report }: Recording) =>
-  summarizeVerdicts(countVerdicts(report.results.map((result) => ({ result }))));
+/** The lead case comes first in its group, because it's the one the page opens on. */
+const casesIn = ({ report }: Recording): Case[] =>
+  report.results
+    .map((result) => ({ info: result, started: true, txHashes: result.txHashes, result, status: result.verdict }))
+    .sort((a, b) => Number(b.info.id === LEAD) - Number(a.info.id === LEAD));
 
 export function JudgePage() {
+  const [shop, setShop] = useState(naiveShop.name);
+  const [picked, setPicked] = useState(LEAD);
+  const recording = recordings.find(({ name }) => name === shop)!;
+  const cases = casesIn(recording);
+  const selected = cases.find(({ info }) => info.id === picked) ?? defaultCase(cases)!;
+
+  const open = (id: string) => {
+    setPicked(id);
+    document.getElementById("cases")?.scrollIntoView();
+  };
+
   return (
     <>
-      <header className="site-header">
-        <span className="wordmark">Paydrill</span>
-        <span>Recorded run, Stellar testnet</span>
-      </header>
-      <main className="judge">
-        <section className="opening">
-          <h1>Stellar recorded the payment. Did the right customer get the right credit?</h1>
-          <p className="lead">
-            Paydrill is a release check for teams adding Stellar deposit addresses. It sends real testnet payments to a
-            test copy of your system, then compares the credit each customer got with what was paid.
-          </p>
-          <p className="recorded">
-            Recorded {formatRunTime(naiveShop.report.startedAt)} against two sample shops we wrote. Nothing on this page
-            is live.
-          </p>
+      <div className="hero">
+        <TopBar home={<span className="wordmark">Paydrill</span>}>
+          <a className="button button-text" href={REPOSITORY}>
+            <IconBrandGithub size={18} stroke={1.75} aria-hidden />
+            Source
+          </a>
+        </TopBar>
+        <div className="hero-copy">
+          <h1>
+            <span>The payment arrived.</span> <span>The credit didn’t.</span>
+          </h1>
+          <p>Paydrill sends real testnet payments to your deposit system and finds the customers it forgets to credit.</p>
+        </div>
+        <Replay />
+      </div>
+
+      <main className="page">
+        <section id="cases" aria-labelledby="cases-heading">
+          <header className="section-header">
+            <h2 id="cases-heading">{recording.report.results.length} ways a deposit can go wrong</h2>
+            <p>
+              Recorded {formatRunTime(recording.report.startedAt)} on Stellar testnet, against two sample shops we wrote. Naive Shop has
+              mistakes left in on purpose. The shops were paid different amounts, so compare each with its own payments.
+            </p>
+          </header>
+          <CaseInspector
+            cases={cases}
+            selected={selected}
+            onSelect={setPicked}
+            lead={selected}
+            toolbar={
+              <>
+                <Segmented label="Sample shop" value={shop} options={names} onChange={setShop} />
+                <p>{summarizeVerdicts(countVerdicts(recording.report.results.map((result) => ({ result }))))}</p>
+                <a className="button button-gray" href={recording.file} download={recording.fileName}>
+                  <IconDownload size={18} stroke={1.75} aria-hidden />
+                  Download JSON
+                </a>
+              </>
+            }
+          />
         </section>
-        <IssuerPayment />
-        <TwoMoreDeposits />
-        <AllCases />
-        <Reading />
+
+        <Addresses open={open} />
+        <Connect />
+        <Reading recording={recording} />
       </main>
+      <footer className="page-footer">
+        <p>Built by Mahanyas Baira and Siddhartha Tikaigari for Stellar Hacks: Full Orbit.</p>
+        <a href={REPOSITORY}>Source on GitHub</a>
+      </footer>
+      <Toaster position="bottom-center" />
     </>
   );
 }
 
-function IssuerPayment() {
+function Addresses({ open }: { open: (id: string) => void }) {
+  const passed = resultOf(naiveShop, "w-address")?.verdict === "pass";
   return (
-    <section aria-labelledby="issuer-heading">
-      <h2 id="issuer-heading">A payment from the asset's issuer went missing</h2>
-      <div className="observations">
-        {recordings.map((recording) => (
-          <Observation key={recording.name} recording={recording} result={resultOf(recording, "issuer-payment")} />
-        ))}
-      </div>
-      <div className="explain">
+    <section className="columns" aria-labelledby="addresses-heading">
+      <h2 id="addresses-heading">New addresses, new ways to miss a customer</h2>
+      <div className="prose">
         <p>
-          These are two separate runs with different amounts. Compare each shop with its own payment, not with the other
-          shop.
+          Protocol 30 gave Stellar contracts W addresses, which carry a customer's id inside the address. Every wallet and payment app that
+          adopts them has to write new code to read it.
         </p>
         <p>
-          <strong>Why it happens.</strong> When an asset's issuer sends it, new units are created, so Stellar reports a{" "}
-          <code>mint</code> event. A payment between ordinary accounts is a <code>transfer</code> event. Naive Shop only
-          listens for <code>transfer</code>. Careful Shop reads both.
+          {passed && "Naive Shop gets the simple case right. "}Pay two customers in one transaction, and it credits only the first.
         </p>
-        <p>
-          <strong>What to check in your code.</strong> {developerCheck("issuer-payment")}
-        </p>
+        <div className="actions">
+          <button type="button" className="button button-gray" onClick={() => open("w-address")}>
+            Open the W address case
+          </button>
+          <button type="button" className="button button-gray" onClick={() => open("two-customers-one-transaction")}>
+            Open the two customer case
+          </button>
+        </div>
       </div>
     </section>
   );
 }
 
-function Observation({ recording, result }: { recording: Recording; result: ScenarioResult | undefined }) {
-  const credit = result?.credits[0];
-  if (!result || !credit) {
-    return (
-      <article className="observation">
-        <h3>{recording.name}</h3>
-        <p>This report has no figures for this case.</p>
-      </article>
-    );
-  }
-  return (
-    <article className="observation" data-status={result.verdict}>
-      <div className="scenario-heading">
-        <h3>{recording.name}</h3>
-        <VerdictLabel status={result.verdict} />
-      </div>
-      <p className="why">{recording.about}</p>
-      <dl className="figures">
-        <div>
-          <dt>Paid on Stellar</dt>
-          <dd>
-            {formatStroopCount(credit.expected)} <small>stroops</small>
-          </dd>
-        </div>
-        <div className="reported">
-          <dt>Reported by shop</dt>
-          <dd>
-            {formatStroopCount(credit.observed)} <small>stroops</small>
-          </dd>
-        </div>
-        <div className="gap">
-          <dt>Difference</dt>
-          <dd>{describeDifference(credit.expected, credit.observed)}</dd>
-        </div>
-      </dl>
-      <Transactions hashes={result.txHashes} />
-    </article>
-  );
-}
+const COMMAND = "pnpm drill --target http://127.0.0.1:4500";
 
-function TwoMoreDeposits() {
-  const ids = ["w-address", "two-customers-one-transaction"];
-  const results = ids.map((id) => resultOf(naiveShop, id)).filter((result) => result !== undefined);
-  const carefulPassed = ids.every((id) => resultOf(carefulShop, id)?.verdict === "pass");
+function Connect() {
   return (
-    <section aria-labelledby="more-heading">
-      <h2 id="more-heading">Two more deposits to Naive Shop</h2>
-      <p>
-        Protocol 30 gave contracts <code>W</code> addresses, which carry a customer id inside the address. Naive Shop
-        reads a simple one correctly. When a contract pays two customers in one transaction, it credits only the first.
-        {carefulPassed && " Careful Shop passed both cases in its own run."}
-      </p>
-      <RecordedScenarios results={results} />
+    <section className="columns" aria-labelledby="connect-heading">
+      <h2 id="connect-heading">Two endpoints, then decide whether to ship</h2>
+      <div className="prose">
+        <p>Add these to a testnet copy of your system. Leave out any address you don't support, and those cases are skipped.</p>
+        <dl className="list endpoints">
+          <div>
+            <dt>
+              <code>POST /drill/customers</code>
+            </dt>
+            <dd>Creates a customer and returns their deposit addresses</dd>
+          </div>
+          <div>
+            <dt>
+              <code>GET /drill/customers/:id/balance</code>
+            </dt>
+            <dd>Returns what your system has credited them so far</dd>
+          </div>
+        </dl>
+        <div className="command">
+          <code>{COMMAND}</code>
+          <button type="button" className="icon-button" aria-label="Copy the command" onClick={() => copy(COMMAND, "Command copied")}>
+            <IconCopy size={18} stroke={1.75} aria-hidden />
+          </button>
+        </div>
+        <p>A mismatch means a customer would have been credited the wrong amount, so fix it before you release.</p>
+      </div>
     </section>
   );
 }
 
-function AllCases() {
-  const [selected, setSelected] = useState(naiveShop);
-  const { report } = selected;
-  return (
-    <section aria-labelledby="all-heading">
-      <h2 id="all-heading">All {report.results.length} cases</h2>
-      <fieldset className="shops">
-        <legend className="visually-hidden">Show results for</legend>
-        {recordings.map((recording) => (
-          <label key={recording.name}>
-            <input
-              type="radio"
-              name="shop"
-              checked={recording === selected}
-              onChange={() => setSelected(recording)}
-            />
-            <span>
-              <strong>{recording.name}</strong>
-              {tally(recording)}
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <dl className="facts">
-        <Fact name="Target" value={`${report.targetUrl} on our computer`} />
-        <Fact name="Started" value={formatRunTime(report.startedAt)} />
-        <Fact name="Finished" value={report.finishedAt ? formatRunTime(report.finishedAt) : "Not recorded"} />
-        <Fact name="Asset" value={report.metadata.asset ?? "Not recorded in this report"} />
-        <Fact name="Engine" value={report.metadata.engineCommit ?? "Commit not recorded in this report"} />
-      </dl>
-      <p className="hint">Amounts are in stroops. One stroop is 0.0000001 of the test asset.</p>
-      <RecordedScenarios key={selected.name} results={report.results} />
-    </section>
-  );
-}
+const MEANINGS: [ScenarioStatus, string][] = [
+  ["pass", "Passed. Every customer we watched was credited exactly what they were owed."],
+  ["fail", "Mismatch. The shop reported more or less than a customer was owed."],
+  ["error", "Unavailable. The check couldn't finish, so it says nothing about the shop."],
+  ["skipped", "Skipped. The shop doesn't offer the kind of address this case needs."],
+];
 
-const Fact = ({ name, value }: { name: string; value: string }) => (
-  <div>
-    <dt>{name}</dt>
-    <dd>{value}</dd>
-  </div>
-);
-
-function Reading() {
+function Reading({ recording: { report } }: { recording: Recording }) {
+  const { asset, engineCommit } = report.metadata;
   return (
-    <section aria-labelledby="reading-heading" className="reading">
-      <h2 id="reading-heading">How to read this</h2>
-      <dl className="meanings">
-        <div>
-          <dt>Passed</dt>
-          <dd>Every customer we watched was credited exactly what they were owed.</dd>
-        </div>
-        <div>
-          <dt>Mismatch</dt>
-          <dd>The shop reported more or less than a customer was owed.</dd>
-        </div>
-        <div>
-          <dt>Unavailable</dt>
-          <dd>Something stopped the check, such as a network problem. It says nothing about the shop.</dd>
-        </div>
-        <div>
-          <dt>Skipped</dt>
-          <dd>The shop doesn't offer the kind of address this case needs.</dd>
-        </div>
-      </dl>
-      <p>
-        A transaction link proves what happened on Stellar. The credit figures come from each shop's own balance
-        endpoint, and Paydrill can't check a shop's database. We only watched the customers created for each case, so a
-        wrong credit to anyone else would be missed. A pass covers these cases on this run. It isn't a security audit.
-      </p>
-      <h3>Check the data</h3>
-      <div className="actions">
-        {recordings.map(({ name, file, fileName }) => (
-          <a key={name} className="button button-plain" href={file} download={fileName}>
-            Download {name} JSON
-          </a>
-        ))}
+    <section className="columns" aria-labelledby="reading-heading">
+      <h2 id="reading-heading">What a result proves</h2>
+      <div className="prose">
+        <ul className="list meanings">
+          {MEANINGS.map(([status, text]) => (
+            <li key={status}>
+              <StatusIcon status={status} />
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+        <p>
+          A transaction link proves what happened on Stellar. The credited amount is what the shop says about itself, because Paydrill can't
+          read its database. We only watched the customers made for each case, and a pass isn't a security audit.
+        </p>
+        <p>
+          {asset ? `Test asset: ${asset}. ` : "This report doesn't name its test asset. "}
+          {engineCommit ? `Engine commit: ${engineCommit}.` : "It doesn't record the engine commit either."}
+        </p>
+        <h3>Run it live</h3>
+        <p>
+          The live drill is a separate local app. Clone the <a href={REPOSITORY}>source</a>, then run <code>pnpm install</code> and{" "}
+          <code>pnpm demo</code>.
+        </p>
       </div>
-      <h3>Run it yourself</h3>
-      <p>
-        The live drill is a separate local app. Clone <a href={REPOSITORY}>the Paydrill repository</a>, then run{" "}
-        <code>pnpm install</code> and <code>pnpm demo</code>.
-      </p>
     </section>
   );
 }

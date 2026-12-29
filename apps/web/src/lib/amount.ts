@@ -42,12 +42,10 @@ export function describeDifference(expected: string, observed: string): string {
   return `${formatStroops(comparison.byStroops)} ${comparison.kind}`;
 }
 
-/** Splits the observed amount where it stops agreeing with the expected one, so the wrong digits can be marked. */
-export function splitAtMismatch(expected: string, observed: string): [same: string, different: string] {
-  if (expected === observed) return [observed, ""];
-  if (expected.length !== observed.length) return ["", observed];
-
-  let index = 0;
-  while (expected[index] === observed[index]) index += 1;
-  return [observed.slice(0, index), observed.slice(index)];
+/** How much of the longer amount each bar fills, from 0 to 1. Any real amount stays visible. */
+export function barLengths(expected: string, observed: string): [owed: number, credited: number] {
+  const amounts = [parseStroops(expected) ?? 0n, parseStroops(observed) ?? 0n].map((amount) => (amount < 0n ? 0n : amount));
+  const longest = amounts[0]! > amounts[1]! ? amounts[0]! : amounts[1]!;
+  const length = (amount: bigint) => (amount === 0n ? 0 : Math.max(0.01, Number((amount * 10_000n) / longest) / 10_000));
+  return [length(amounts[0]!), length(amounts[1]!)];
 }

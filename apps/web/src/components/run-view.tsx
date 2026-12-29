@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRun, type Connection } from "../hooks/use-run.ts";
+import { casesOf, defaultCase } from "../lib/cases.ts";
+import { copy } from "../lib/copy.ts";
 import { homePath } from "../lib/route.ts";
-import { countVerdicts, scenarioStatus, summarizeVerdicts, type RunState } from "../lib/run-state.ts";
+import { countVerdicts, summarizeVerdicts, type RunState } from "../lib/run-state.ts";
+import { CaseInspector } from "./case-inspector.tsx";
 import { Link } from "./link.tsx";
 import { Notice } from "./notice.tsx";
-import { ScenarioList, scenarioAnchor } from "./scenario-list.tsx";
 
 interface RunViewProps {
   runId: string;
@@ -31,10 +33,11 @@ function progress(run: RunState): string {
 
 export function RunView({ runId, navigate }: RunViewProps) {
   const { run, connection, reconnect } = useRun(runId);
+  const [picked, setPicked] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const title = connection === "missing" ? "Run not found" : headline(run);
-  const current = run.scenarios.find((scenario) => scenarioStatus(scenario, run.phase) === "running");
-  const failures = run.scenarios.filter(({ result }) => result?.verdict === "fail" || result?.verdict === "error");
+  const cases = casesOf(run);
+  const selected = cases.find(({ info }) => info.id === picked) ?? defaultCase(cases);
 
   useEffect(() => heading.current?.focus({ preventScroll: true }), [runId]);
   useEffect(() => {
@@ -42,64 +45,51 @@ export function RunView({ runId, navigate }: RunViewProps) {
   }, [title]);
 
   return (
-    <main className="layout">
-      <section className="panel panel-run">
-        <h1 ref={heading} tabIndex={-1}>
-          {title}
-        </h1>
-        {connection !== "missing" && (
-          <>
-            {run.scenarios.length > 0 && (
-              <p className="progress" role="status">
-                {progress(run)}
-              </p>
-            )}
-            <dl className="facts">
-              {current && <Fact name="Now" value={current.info.title} />}
-              {run.targetUrl && <Fact name="Target" value={run.targetUrl} />}
-              <Fact name="Network" value="Stellar testnet" />
-              {run.startedAt && <Fact name="Started" value={new Date(run.startedAt).toLocaleString()} />}
-            </dl>
-          </>
-        )}
-        <ConnectionNotice connection={connection} hasFinished={run.phase === "finished" || run.phase === "failed"} reconnect={reconnect} />
-        {run.phase === "failed" && (
-          <Notice tone="problem" title="The engine couldn't finish this run">
-            <p>{run.failure}</p>
-            <p>Finished results below still stand, but the run is incomplete. Fix the cause and start a new drill.</p>
-          </Notice>
-        )}
-        {run.phase === "finished" && failures.length > 0 && (
-          <nav aria-label="Scenarios to look at">
-            <h2>Look at these first</h2>
-            <ul className="failures">
-              {failures.map(({ info }) => (
-                <li key={info.id}>
-                  <a href={`#${scenarioAnchor(info.id)}`}>{info.title}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
+    <main className="page">
+      <header className="run-header">
+        <div>
+          <h1 ref={heading} tabIndex={-1}>
+            {title}
+          </h1>
+          {connection !== "missing" && run.scenarios.length > 0 && (
+            <p className="progress" role="status">
+              {progress(run)}
+            </p>
+          )}
+          {run.targetUrl && (
+            <p className="hint">
+              {run.targetUrl}
+              {run.startedAt && `, started ${new Date(run.startedAt).toLocaleString()}`}
+            </p>
+          )}
+        </div>
         <div className="actions">
-          {connection !== "missing" && <CopyLink />}
-          <Link className="button button-plain" href={homePath(run.targetUrl)} navigate={navigate}>
+          {connection !== "missing" && (
+            <button
+              type="button"
+              className="button button-gray"
+              onClick={() => copy(window.location.origin + window.location.pathname, "Run link copied")}
+            >
+              Copy run link
+            </button>
+          )}
+          <Link className="button button-solid" href={homePath(run.targetUrl)} navigate={navigate}>
             New drill
           </Link>
         </div>
-      </section>
-
-      <section aria-labelledby="results-heading">
-        <h2 id="results-heading">Results</h2>
-        {run.scenarios.length > 0 ? (
-          <>
-            <p className="hint">Amounts are in stroops. One stroop is 0.0000001 of the test asset.</p>
-            <ScenarioList run={run} />
-          </>
-        ) : (
-          <p className="empty">{emptyResults(connection, run.phase)}</p>
-        )}
-      </section>
+      </header>
+      <ConnectionNotice connection={connection} hasFinished={run.phase === "finished" || run.phase === "failed"} reconnect={reconnect} />
+      {run.phase === "failed" && (
+        <Notice tone="problem" title="The engine couldn't finish this run">
+          <p>{run.failure}</p>
+          <p>Finished results below still stand, but the run is incomplete. Fix the cause and start a new drill.</p>
+        </Notice>
+      )}
+      {selected ? (
+        <CaseInspector cases={cases} selected={selected} onSelect={setPicked} />
+      ) : (
+        <p className="empty">{emptyResults(connection, run.phase)}</p>
+      )}
     </main>
   );
 }
@@ -108,15 +98,6 @@ function emptyResults(connection: Connection, phase: RunState["phase"]): string 
   if (connection === "missing") return "There is nothing to show for this address.";
   if (phase === "finished" || phase === "failed") return "This run ended before any scenario finished.";
   return "Results show up here as each scenario finishes.";
-}
-
-function Fact({ name, value }: { name: string; value: string }) {
-  return (
-    <div>
-      <dt>{name}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
 }
 
 function ConnectionNotice({ connection, hasFinished, reconnect }: { connection: Connection; hasFinished: boolean; reconnect: () => void }) {
@@ -143,26 +124,4 @@ function ConnectionNotice({ connection, hasFinished, reconnect }: { connection: 
     );
   }
   return null;
-}
-
-function CopyLink() {
-  const [status, setStatus] = useState<"idle" | "copied" | "blocked">("idle");
-
-  const copy = () =>
-    navigator.clipboard.writeText(window.location.origin + window.location.pathname).then(
-      () => setStatus("copied"),
-      () => setStatus("blocked"),
-    );
-
-  return (
-    <>
-      <button type="button" className="button button-plain" onClick={copy}>
-        Copy run link
-      </button>
-      <span className="copy-status" role="status">
-        {status === "copied" && "Link copied"}
-        {status === "blocked" && "Copying was blocked. Use the address bar."}
-      </span>
-    </>
-  );
 }

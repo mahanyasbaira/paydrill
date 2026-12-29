@@ -18,3 +18,11 @@ const CHECKS: Record<string, string> = {
 
 /** One thing to look at in the deposit code, or null for a scenario newer than this page. */
 export const developerCheck = (scenarioId: string): string | null => CHECKS[scenarioId] ?? null;
+
+const EXPLANATIONS: Record<string, string> = {
+  "issuer-payment":
+    "When an asset's issuer sends it, new units are created, so Stellar reports a mint event. A payment between ordinary accounts is a transfer event. Code that only listens for transfers never sees this deposit.",
+};
+
+/** A longer reason where one sentence isn't enough. */
+export const explanation = (scenarioId: string): string | null => EXPLANATIONS[scenarioId] ?? null;

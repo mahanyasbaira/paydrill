@@ -17,7 +17,7 @@ export function Notice({ tone, title, children, action }: NoticeProps) {
         <p className="notice-title">{title}</p>
         {children && <div className="notice-body">{children}</div>}
         {action && (
-          <button type="button" className="button button-plain" onClick={action.onClick}>
+          <button type="button" className="button button-gray" onClick={action.onClick}>
             {action.label}
           </button>
         )}
