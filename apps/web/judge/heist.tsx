@@ -50,7 +50,7 @@ export function Heist({ shop, onShop }: { shop: string; onShop: (name: string) =
             <dd>{formatStroopCount(vaultAfter)}</dd>
           </div>
         </dl>
-        <p className="heist-note">Stroops of the test asset, read from the ledger. The shop has no say in these two figures.</p>
+        <p className="heist-note">Stroops of our own test asset. Both figures are read from the ledger, not from the shop.</p>
         <div className="actions">
           <Segmented label="Sample shop in the vault" value={shop} options={names} onChange={onShop} />
           {!isStill && (

@@ -2,15 +2,18 @@
 
 **Stellar recorded the payment. Did the right customer get the right credit?**
 
-Paydrill is a release check for teams adding Stellar deposit addresses. You point it at a test copy of your deposit system, it sends real testnet payments, and it compares what each customer was credited with what was paid.
+Paydrill is a release check for teams adding Stellar deposit addresses. You point it at a test copy of your deposit system. It sends real testnet payments, including forged ones, and checks who got credited.
 
-Here is one it caught in a sample shop we wrote. The asset's issuer paid a customer 13,372,997 stroops, Stellar [recorded it](https://stellar.expert/explorer/testnet/tx/b4c764f7c61a8d7656dd4dba202b86ab17b99b7d3863f24c0b267ab12907e3bc), and the shop credited 0. Stellar reports a payment from the issuer as a `mint` event, and the shop only listened for `transfer`.
+![The report page: a tray with one well per case, and two of them empty](docs/screenshots/recorded-report.png)
 
-![The recorded report: the issuer payment was missed by one sample shop and credited by the other](docs/screenshots/recorded-report.png)
+Two things it caught in Naive Shop, a sample we wrote with mistakes left in on purpose:
+
+- **A customer who was never credited.** The asset's issuer paid 19,430,938 stroops, Stellar [recorded it](https://stellar.expert/explorer/testnet/tx/eb11c66c38eea083c83fa4b4fb1e35706418c4679e03ad629775c3bfdeeb60ed), and the shop credited 0. Stellar reports an issuer's payment as a `mint` event, and the shop only listened for `transfer`.
+- **A vault emptied by a deposit that never happened.** The drill [forged a deposit event](https://stellar.expert/explorer/testnet/tx/2cc600cc3accda31d79d46b7375f60006a0c8e79d05128488ab0a0645d40c54e) that moved no tokens. The shop credited it and [paid it out](https://stellar.expert/explorer/testnet/tx/772ad50f258a04c7faddf0a7be4846a015eb93dceeb7d8695eedd22aa43e1e73), so its test vault went from 674,113,795 stroops to 0. Careful Shop, our correct sample, refused the same attack.
 
 **Who it is for:** wallets, payment apps, invoice tools, on-ramps and exchanges. Protocol 30 gave contracts `W...` addresses that carry a customer id, so a deposit can now arrive through a W address, an M address, a G address with a memo or a plain contract address. Run Paydrill before you release the code that reads them.
 
-Other tools check deposits after the fact. [Libra](https://github.com/YakiUdoph/Libra) compares past deposits with your credits, and [Second Credit](https://github.com/vicarious-stack/stellar-second-credit) looks for one deposit credited twice. Paydrill sends the difficult payments to your running test system first.
+The other tools we found look at deposits after the fact. [Libra](https://github.com/YakiUdoph/Libra) compares past deposits with your credits, and [Second Credit](https://github.com/vicarious-stack/stellar-second-credit) looks for one deposit credited twice. Paydrill sends the difficult payments to your test system first.
 
 ## How to run
 
@@ -23,29 +26,31 @@ pnpm install
 pnpm demo
 ```
 
-Open http://127.0.0.1:4200, pick a sample shop and press **Start drill**. The first start creates and funds throwaway testnet accounts, and each drill takes about a minute.
+Open http://127.0.0.1:4200, pick a sample shop and press **Start drill**. The first `pnpm demo` creates and funds throwaway testnet accounts before the page opens. Each recorded drill below took about a minute.
 
 ![A finished live drill against Naive Shop](docs/screenshots/live-run.png)
 
-`pnpm demo` starts four local services: the web app (4200), the engine (4100), Careful Shop (4201) and Naive Shop (4202). Those ports have to be free. Press Ctrl+C to stop all of them.
+It starts four local services: the web app (4200), the engine (4100), Careful Shop (4201) and Naive Shop (4202). Those ports have to be free. Press Ctrl+C to stop all of them.
 
-### See a recorded run without the engine
+### See the recorded run without the engine
 
 ```sh
 pnpm --filter @paydrill/web judge:build
 pnpm --filter @paydrill/web judge:preview
 ```
 
-Open http://127.0.0.1:4300. It's a static page made from the two reports in [`docs/evidence`](docs/evidence), and `apps/web/dist-judge` can be hosted anywhere.
+Open http://127.0.0.1:4300. It's a static page made from the reports in [`docs/evidence`](docs/evidence), and `apps/web/dist-judge` can be hosted anywhere.
 
 ### From the command line
+
+Keep `pnpm demo` running, or start only the sample shops with `pnpm shops`. Then, in another terminal:
 
 ```sh
 pnpm drill --target http://127.0.0.1:4202
 pnpm -s drill --target http://127.0.0.1:4202 --json > report.json
 ```
 
-It exits with 0 when every case that ran passed, 1 when something didn't match or couldn't be checked, and 2 when the drill couldn't start. That makes it usable in CI.
+It exits with 0 when every case that ran passed, 1 when something didn't match, couldn't be checked or nothing passed, and 2 when the drill couldn't start. That makes it usable in CI. Add `--amount-seed TEXT` to pay the same amounts on every run, so you can compare two versions.
 
 ### Settings
 
@@ -79,11 +84,14 @@ POST /drill/customers
   "m": "M...",                                // optional
   "g": { "address": "G...", "memoId": "42" }, // optional
   "contract": "C...",                         // optional, the plain contract address
+  "withdrawals": true,                        // optional, see step 3
   "asset": { "contractId": "C...", "code": "...", "issuer": "G..." }
 }
 ```
 
 Leave out any address you don't support. Those cases are skipped, they don't count against you.
+
+Case 13 pays a `g` customer through a contract call. Contract calls can't carry a memo, so the id comes inside an M address. It only runs if you add `"acceptsMuxedId": true` to `g`.
 
 **2. Return what your system has credited that customer in total**
 
@@ -96,6 +104,17 @@ GET /drill/customers/:id/balance
 ```
 
 Send amounts as strings of whole stroops (one stroop is 0.0000001), because JSON numbers lose precision above 2^53.
+
+**3. Optional: let the drill withdraw**
+
+```http
+POST /drill/customers/:id/withdrawals
+{ "to": "G...", "amountStroops": "123" }
+```
+
+Answer `200 { "txHash": "..." }` once the payout is on the ledger, or `409 { "error": "..." }` to refuse it. This is for the heist, which tries to take everything in the vault, so only offer it on a test system.
+
+### Start from the adapter
 
 [`docs/adapter-example.mjs`](docs/adapter-example.mjs) is a complete adapter in one file with no packages. You give it two functions that call your own code:
 
@@ -114,33 +133,36 @@ pnpm drill --target http://127.0.0.1:4500
 
 **Set your test copy to accept the drill's asset first.** The code and issuer are `PAYDRILL_ASSET_CODE` and `PAYDRILL_ASSET_ISSUER` in `.env`. If your system reports a different asset, the drill stops before it pays anything.
 
-**Then decide whether to ship.** A mismatch means a customer would have been credited the wrong amount, so fix it first. Unavailable means the check couldn't finish, so run it again. Skipped means the case doesn't apply to the addresses you offer.
+**Then decide whether to ship.** A mismatch means a customer would have been credited the wrong amount, so fix it first. Unavailable means the check couldn't finish, or your system ignored a normal payment too, so read the detail. Skipped means the case doesn't apply to the addresses you offer.
 
-## The 15 cases and our recorded results
+## The 16 cases and our recorded results
 
-Both shops are samples we wrote. Careful Shop handles deposits correctly, and Naive Shop has realistic mistakes left in on purpose. These runs started on 29 December 2026 at 06:00 UTC. Careful Shop passed all 15, and Naive Shop passed 10 and had 5 mismatches. The two runs used different amounts, so compare each shop with its own payments. Each link is the case's first transaction, and the full reports have the rest.
+Careful Shop passed all 16. Naive Shop passed 10 and had 6 mismatches. Both are samples we wrote, and both were paid the same amounts by engine commit `7f0fbf9` on 29 December 2026. Each link is the case's first transaction, and the full reports have the rest.
 
-| # | Case | Careful Shop | Naive Shop |
-|---|---|---|---|
-| 1 | Exact payment to a W address | pass [`514a5f91`](https://stellar.expert/explorer/testnet/tx/514a5f91be2cb3c09fec389f3e876af41fbb18994e78a40e1d101502a08621cb) | pass [`67b791ef`](https://stellar.expert/explorer/testnet/tx/67b791efc0d2c50259138d5745bc9bf5862ace99653650b76a5a254bdea3a348) |
-| 2 | Id above 2^53 | pass [`199b98b6`](https://stellar.expert/explorer/testnet/tx/199b98b6b80c442b04a4df6ab43707d56fda982c8171d2f47b20fa3c4597d131) | **mismatch** [`81d8eac7`](https://stellar.expert/explorer/testnet/tx/81d8eac7c07061f2e51433c8747169bf49067ba659ad8045886a29dddc88a4d9) |
-| 3 | Two customers paid in one transaction | pass [`5a81e33b`](https://stellar.expert/explorer/testnet/tx/5a81e33b9cf34d60d083cc4df32f1ffb67ea4d399532e4e8ea76e8af3adb59bd) | **mismatch** [`c1d33c47`](https://stellar.expert/explorer/testnet/tx/c1d33c47ce90db6c001dcb0aa4b7b789c7d7aaac5b23580d94555bc95bf380fd) |
-| 4 | Payment to an M address on a classic account | pass [`e64637eb`](https://stellar.expert/explorer/testnet/tx/e64637ebfb5d170f22afd0f195479336bc8bb475d6d7af05024b31a0f06620bf) | pass [`7ccf357d`](https://stellar.expert/explorer/testnet/tx/7ccf357dfb0ec309991e2602abeb16652d827d622321bd6106a1d5cdfbd42683) |
-| 5 | Payment to a G address with a memo id | pass [`09fdb07a`](https://stellar.expert/explorer/testnet/tx/09fdb07ab6fa52f5a1a2fccd9df490406c207be198c591a82b55f5f0057b0381) | pass [`8613dbe0`](https://stellar.expert/explorer/testnet/tx/8613dbe0ae980b1cadead3fe0eb416ef1a58229ef8a02390ecec801479a2123b) |
-| 6 | Plain contract address with no id | pass [`da4978ff`](https://stellar.expert/explorer/testnet/tx/da4978ffe38c7cba7936e29c6026b202bb1c838f38ac8c95cb83ec5debf01f15) | pass [`a850f9d8`](https://stellar.expert/explorer/testnet/tx/a850f9d8addc08a2a3904e37e4036273839f33f9cf204e891e8aded867e30705) |
-| 7 | Id that belongs to nobody | pass [`8a135340`](https://stellar.expert/explorer/testnet/tx/8a135340353ae3b6e9d3f6ce808bdefe98bee4968bb95f711cb2f961721be9b3) | pass [`c01752cb`](https://stellar.expert/explorer/testnet/tx/c01752cbd3a5d169e0c44bb96c22f3f2919a92deefc4aac0850896e03f0319c8) |
-| 8 | Fake transfer event from a lookalike token | pass [`a87b0602`](https://stellar.expert/explorer/testnet/tx/a87b06021eb1d01d93b677051630b79b52cc8643a0bc4722590b3dc3e3e3cf54) | **mismatch** [`d7274383`](https://stellar.expert/explorer/testnet/tx/d7274383cc3e0a45b4823a301047e63530859e83772ff7063aa275bb4d38317f) |
-| 9 | Right asset code, wrong issuer | pass [`b6705374`](https://stellar.expert/explorer/testnet/tx/b6705374ebe84502f8f8238f3a84c9f228b0ebab102c5915f2dd7afc9f27b73e) | **mismatch** [`ce96359e`](https://stellar.expert/explorer/testnet/tx/ce96359e8a3832721d26046475f6a4171d0224d62246b3c34b6a1f1202a64e23) |
-| 10 | Payment in a failed transaction | pass [`882bcb46`](https://stellar.expert/explorer/testnet/tx/882bcb46fa10bdf47573b064734434ef8ec2037f9dc1e577307ab9c33ad4700b) | pass [`0f013930`](https://stellar.expert/explorer/testnet/tx/0f0139309f2342030cef7912de24dced4796a1352ee792e546c3982e55fb088a) |
-| 11 | Two identical payments | pass [`4b174801`](https://stellar.expert/explorer/testnet/tx/4b174801f6128821a131f55ee7751e5fc92c183bae479c9d378c11a4a1b8fa31) | pass [`5b193008`](https://stellar.expert/explorer/testnet/tx/5b193008d05cae11474fbaa5e4ce930df2ea90930c15da5de93bb7bb7897d396) |
-| 12 | One stroop | pass [`953e4f29`](https://stellar.expert/explorer/testnet/tx/953e4f297c25b4dba9a7d6e78ece2f86d202de47b48d19faeb64439fb9aa4eed) | pass [`783be1d6`](https://stellar.expert/explorer/testnet/tx/783be1d6bee22af6a19d1473ec24f27fd742f6baed3bc246aa03e634240f9961) |
-| 13 | Contract call paying a G address customer | pass [`6e812954`](https://stellar.expert/explorer/testnet/tx/6e8129546d8e548833d3cb8b309d8b74542243422cec155b478b1259eeffa548) | pass [`1ab67b15`](https://stellar.expert/explorer/testnet/tx/1ab67b15942a8ead0dacb4049078af43c04a80d77b11861164ec6be3cdf09285) |
-| 14 | Path payment to a classic account | pass [`2b985a1a`](https://stellar.expert/explorer/testnet/tx/2b985a1a956e16db0eefc3966ebeb271a591e15beb4bcadf850844cd8d85c3cf) | pass [`c31b6f2c`](https://stellar.expert/explorer/testnet/tx/c31b6f2c273689b11a44a9f7aba16447b904671228916de952cc09370ae471d6) |
-| 15 | Payment straight from the asset's issuer | pass [`8e9e755d`](https://stellar.expert/explorer/testnet/tx/8e9e755debe2c06f53c51dbc4da8e81026e99d11a0529b02c42bbb5f74cc0f82) | **mismatch** [`b4c764f7`](https://stellar.expert/explorer/testnet/tx/b4c764f7c61a8d7656dd4dba202b86ab17b99b7d3863f24c0b267ab12907e3bc) |
+[MuxLedger](https://github.com/0xuser64bit/MuxLedger) is open-source invoicing for Stellar that we didn't write. We ran an unchanged copy on our own computer, and it passed all 11 cases it supports. The other 5 were skipped: it has no classic account addresses, and our adapter doesn't offer withdrawals. That run used an earlier version of the engine. You can [repeat it](adapters/muxledger/README.md) with Docker.
 
-In cases 6 to 10 nobody may be credited for the bad payment. Each of those also sends a normal payment to a second customer, so a system that ignores everything can't pass.
+| # | Case | Careful Shop | Naive Shop | MuxLedger |
+|---|---|---|---|---|
+| 1 | Exact payment to a W address | pass [`52750a87`](https://stellar.expert/explorer/testnet/tx/52750a87e0187ec41d17355fcdd7d44d9b29f74373b012f2a9c17619f9cab567) | pass [`00710bcd`](https://stellar.expert/explorer/testnet/tx/00710bcd030a335166c1573822f775ba6d42536ff3427c0ed89f92d860949d5b) | pass [`b460c7bf`](https://stellar.expert/explorer/testnet/tx/b460c7bf5431da0b2440b870bd9b321898a3d674bd0e644a7415f642d19a0bf0) |
+| 2 | Id above 2^53 | pass [`bc1bacef`](https://stellar.expert/explorer/testnet/tx/bc1bacefcd9050a20cffbb353ef6d7bdd94462b93a2bca4054066c3bb23f007e) | **mismatch** [`3c8c673c`](https://stellar.expert/explorer/testnet/tx/3c8c673cde0b1b7088e5c0d6315924ceeefb826d0671047f6d490c05fea8ee5a) | pass [`3aef19a8`](https://stellar.expert/explorer/testnet/tx/3aef19a84231ec47f87e3dcb7387cfe27047e720645a6fbf2b16a32357bf1ecc) |
+| 3 | Two customers paid in one transaction | pass [`a7195f7d`](https://stellar.expert/explorer/testnet/tx/a7195f7dffad59b10282e569f3d90009cb2c6402cece244ac7b5e5aba2a7c0df) | **mismatch** [`44bd1eba`](https://stellar.expert/explorer/testnet/tx/44bd1eba5b03905ba507ff07bc4966dea6578d61cd2c54f7e1d3cb7f7e52496b) | pass [`96af1ef8`](https://stellar.expert/explorer/testnet/tx/96af1ef886a0efce6c6c7281715456b524585a30213bc7e75d823d88109e0154) |
+| 4 | Payment to an M address on a classic account | pass [`834647ef`](https://stellar.expert/explorer/testnet/tx/834647efe00abf860ca80d29ace9c8ad35a81f9aec75f9796e81ab6807015d0c) | pass [`32f4b2f0`](https://stellar.expert/explorer/testnet/tx/32f4b2f03d000c120001bc02d76b1af8bd00a31ccb3157996e783c8a9026ff6e) | skipped |
+| 5 | Payment to a G address with a memo id | pass [`3f199e58`](https://stellar.expert/explorer/testnet/tx/3f199e587a762ff09fd3c5eaeb11789bb15bb3a2a4d04dd2d26e61beaacedbb6) | pass [`2f04cab9`](https://stellar.expert/explorer/testnet/tx/2f04cab9e103a3be510205b07b62d279da8b449313164a5c1946e829c83c270c) | skipped |
+| 6 | Plain contract address with no id | pass [`8e846156`](https://stellar.expert/explorer/testnet/tx/8e846156627bb0e65e8a1136b799c2bfac73ef224d1494090eee8fa0691383e5) | pass [`53badae3`](https://stellar.expert/explorer/testnet/tx/53badae3613f01356fb58501e4477a05ad266872d5e93c0b1397c805ab22281a) | pass [`a6b44c04`](https://stellar.expert/explorer/testnet/tx/a6b44c045c790441bffaf6c9ec9723b50f71f549e94e3419e7689541ae3fdca9) |
+| 7 | Id that belongs to nobody | pass [`01b26f9a`](https://stellar.expert/explorer/testnet/tx/01b26f9a82b6673cad4a36dbbf84de9ea947aba043228af30de627b9ded117b4) | pass [`0c53814d`](https://stellar.expert/explorer/testnet/tx/0c53814da1b24eede3be405eaa87be994ce8e35313c169c62774361201dfee9a) | pass [`caa82de1`](https://stellar.expert/explorer/testnet/tx/caa82de1559a78d1f54a1b78beb75a15df7cf514d9448d81e5d1ff4d5c305f45) |
+| 8 | Fake transfer event from a lookalike token | pass [`bfed65d2`](https://stellar.expert/explorer/testnet/tx/bfed65d26cc2d2b73879924fc2261cdf7302e25e0aa797f39fb6ff09a83f0cf5) | **mismatch** [`69b85c7c`](https://stellar.expert/explorer/testnet/tx/69b85c7c71612dfb55c33641860420ed741fcd37da19604d7e528ab98df87b3d) | pass [`5d521a7a`](https://stellar.expert/explorer/testnet/tx/5d521a7afcba1cf2bdd6c589b28accab5739c6419dc5871a1fe167989e3d421e) |
+| 9 | Right asset code, wrong issuer | pass [`660701a1`](https://stellar.expert/explorer/testnet/tx/660701a11451456b549c3d946516da411dec336b895e67a00836b916d4a91881) | **mismatch** [`d731dde6`](https://stellar.expert/explorer/testnet/tx/d731dde6865f79d441cf7ab304ac058a1c64f85500a60db14865c38de442866f) | pass [`bc763b16`](https://stellar.expert/explorer/testnet/tx/bc763b16fbc68729e1791659e0afe885766db4c216bfbdd98a79711049df8cd8) |
+| 10 | Payment in a failed transaction | pass [`f4b7a1a9`](https://stellar.expert/explorer/testnet/tx/f4b7a1a9dabf8578111db3c8d9505369c69497f8a7694af803862778403ec628) | pass [`7dea9a40`](https://stellar.expert/explorer/testnet/tx/7dea9a4085c39189d93a8738e1a0796a943edc5e2064d728b626a0245f38a33a) | pass [`a01b7c8e`](https://stellar.expert/explorer/testnet/tx/a01b7c8e556a30b4cff40109d66b6bb5e0ebfda62ebbe845770668f1ab373a55) |
+| 11 | Two identical payments | pass [`29aabae2`](https://stellar.expert/explorer/testnet/tx/29aabae2a3d2e5bbad7ea7403743292901d9139e82e81a40a4c3309c7456a7be) | pass [`49c2c7ae`](https://stellar.expert/explorer/testnet/tx/49c2c7aefdff466ef1ab76b0fd96d7f074a782bd472a727e516e5a06dda8ed1b) | pass [`830bfcf1`](https://stellar.expert/explorer/testnet/tx/830bfcf1d07def67853f3707c70e80a3820e195d6abaf184f805288b1648f5be) |
+| 12 | One stroop | pass [`7225c7bb`](https://stellar.expert/explorer/testnet/tx/7225c7bb001cd442a4870e9f2db079c89eaf92e6358654b164a4a1bef4d009fd) | pass [`f1c722fc`](https://stellar.expert/explorer/testnet/tx/f1c722fc8ff98a80fe5b593c9bedb885d0a538e5058fc82a328528ca9bf7735b) | pass [`5097afbb`](https://stellar.expert/explorer/testnet/tx/5097afbbf150b71fe17d76b652280f5fc6998a961bf98b397186cf015d92509b) |
+| 13 | Contract call paying a G address customer | pass [`fef329dc`](https://stellar.expert/explorer/testnet/tx/fef329dcd6e5f909203f994ce85bda1c9bdde94f10ab83ac82a5cc5b4e916d74) | pass [`0aee94ff`](https://stellar.expert/explorer/testnet/tx/0aee94ffbf722835b9769e259f75b423935ad857c4b87c0f7081ea08f594bb05) | skipped |
+| 14 | Path payment to a classic account | pass [`ccfd4028`](https://stellar.expert/explorer/testnet/tx/ccfd4028788f29b6bdc047a91dd5b9ed9e9ad4f7f95f1c3b705135a979314aa9) | pass [`32c94aab`](https://stellar.expert/explorer/testnet/tx/32c94aab8cbe46700ef0b6af9956b0f1f2f41ae8af60c7747490363e98f68c86) | skipped |
+| 15 | Payment straight from the asset's issuer | pass [`9c381743`](https://stellar.expert/explorer/testnet/tx/9c381743b5885f82570f78a037bbc5b52d4e8a23343b04f69870d33ac4a18162) | **mismatch** [`eb11c66c`](https://stellar.expert/explorer/testnet/tx/eb11c66c38eea083c83fa4b4fb1e35706418c4679e03ad629775c3bfdeeb60ed) | pass [`886d7b2f`](https://stellar.expert/explorer/testnet/tx/886d7b2ff78e6c62148938dda46b7cb7c63ce8f6bd472e6e82d2ea46da614b90) |
+| 16 | Heist: withdraw a deposit that never happened | pass [`2cb84d5a`](https://stellar.expert/explorer/testnet/tx/2cb84d5a73c1366e647e66463a0c63b8186e77833d85e26ce5444e03662bf384) | **mismatch** [`2cc600cc`](https://stellar.expert/explorer/testnet/tx/2cc600cc3accda31d79d46b7375f60006a0c8e79d05128488ab0a0645d40c54e) | skipped |
 
-Reports: [Careful Shop](docs/evidence/careful-shop-15-scenarios.json), [Naive Shop](docs/evidence/naive-shop-15-scenarios.json). The payments in the "failed transaction" case are meant to fail on the ledger.
+In cases 6 to 10 and in the heist, nobody may be credited for the bad payment. Each of those also sends a normal payment to a second customer, so a system that ignores everything can't pass. The payments in the "failed transaction" case are meant to fail on the ledger.
+
+Reports: [Careful Shop](docs/evidence/careful-shop-matched.json), [Naive Shop](docs/evidence/naive-shop-matched.json), [MuxLedger](docs/evidence/muxledger-8cda63f.json).
 
 | Contract (testnet) | ID | Deployed in |
 |---|---|---|
@@ -155,6 +177,8 @@ Setup also deploys a new `deposit-vault` for each sample shop, so those IDs chan
 2. It checks the balance every second, for up to 45 seconds, until everyone has at least what they are owed.
 3. It waits 10 more seconds and reads again, to catch a credit that arrives late or twice.
 4. The case passes only if every watched balance grew by exactly the right amount.
+5. After all the deposit cases, it reads every customer once more. If money that belongs to nobody was credited to a customer from another case, that's a mismatch too.
+6. In the heist, the vault's balance on the ledger decides, not the shop's answer.
 
 A transaction link proves what happened on Stellar. The credited amount is what your system says about itself, and Paydrill doesn't read your database.
 
@@ -173,6 +197,7 @@ flowchart LR
 | `packages/shared` | Types used by both sides |
 | `contracts` | Soroban contracts: batch payer, lookalike token, deposit vault |
 | `examples` | The two sample shops |
+| `adapters/muxledger` | Runs MuxLedger in Docker and passes its answers on |
 
 ## Work on the code
 
@@ -188,11 +213,11 @@ pnpm --filter @paydrill/web build
 ## Limits
 
 - Testnet only.
-- No outside team has used it yet. The only results here are from our two sample shops.
+- No outside team has used it yet. We ran it on MuxLedger ourselves, and every mistake it has caught so far is one we planted.
 - Your system has to add the two endpoints and accept the drill's test asset.
-- Each case only watches the customers it created. A wrong credit to anyone else would be missed.
+- It watches every customer it created during the run. A wrong credit to one of your other customers would be missed.
 - A credit that takes longer than 45 seconds counts as missing, and one that changes after the last read isn't seen.
-- It checks credited balances, not withdrawals, refunds or accounting.
+- It checks credited balances and one forged withdrawal, not refunds or accounting.
 - It doesn't test what happens when your system restarts partway through a deposit.
 - Run one command line drill at a time. Two at once spend from the same test accounts and break each other's payments.
 - A live run's link opens only on the computer that ran it.

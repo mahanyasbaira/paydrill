@@ -53,7 +53,7 @@ export function JudgePage() {
             <h2 id="cases-heading">{recording.report.results.length} ways to get a deposit wrong</h2>
             <p>
               Recorded {formatRunTime(recording.report.startedAt)} on Stellar testnet, against two sample shops we wrote. Naive Shop has
-              mistakes left in on purpose. The shops were paid different amounts, so compare each with its own payments.
+              mistakes left in on purpose. Both were paid the same amounts.
             </p>
           </header>
           <Key />
@@ -117,7 +117,7 @@ function Outside() {
   const { report, file, fileName } = muxLedger;
   return (
     <section className="columns" aria-labelledby="outside-heading">
-      <h2 id="outside-heading">It works on software we didn't write</h2>
+      <h2 id="outside-heading">No false alarms on software we didn't write</h2>
       <div className="prose">
         <p>
           MuxLedger is open-source invoicing for Stellar, built by someone else. We ran an unchanged copy on our own computer and drilled it
@@ -125,7 +125,7 @@ function Outside() {
         </p>
         <p>
           The skipped cases need classic account addresses, which it doesn't have, or withdrawals, which we didn't connect. It handled every
-          case it supports. That isn't a security audit.
+          case it supports, so this shows that Paydrill doesn't cry wolf. It isn't a security audit.
         </p>
         <div className="actions">
           <a className="button button-gray" href={file} download={fileName}>

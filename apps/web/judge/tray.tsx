@@ -97,7 +97,10 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
             <span>The payment arrived.</span> <em>{state === "naive" ? "The credit didn’t." : "So did the credit."}</em>
           </h1>
           <div className="opening-side">
-            <p>Paydrill sends real testnet payments to your deposit system and finds the customers it forgets to credit.</p>
+            <p>
+              Paydrill sends real testnet payments to your deposit system and checks who got credited. These are two sample shops we
+              wrote, one with mistakes left in.
+            </p>
             <div className="tray-controls">
               <Segmented label="Sample shop in the tray" value={shop} options={names} onChange={onShop} />
               {!isStill && (
@@ -112,14 +115,19 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
         <div className="landing">
           <dl aria-hidden>
             <div>
-              <dt>The asset’s issuer paid</dt>
+              <dt>Stroops the asset’s issuer paid</dt>
               <dd>{formatStroopCount(credit.expected)}</dd>
             </div>
             <div data-match={credit.expected === credit.observed}>
-              <dt>{shop} credited</dt>
+              <dt>Stroops {shop} credited</dt>
               <dd>{formatStroopCount(credit.observed)}</dd>
             </div>
           </dl>
+          <p>
+            {state === "naive"
+              ? "Stellar records an issuer’s payment as a mint. The shop only listened for transfers."
+              : "Stellar records an issuer’s payment as a mint. This shop listens for those too."}
+          </p>
           <a className="button button-brass" href="#cases">
             See all {recording.report.results.length} cases
             <IconArrowDown size={18} stroke={1.75} aria-hidden />

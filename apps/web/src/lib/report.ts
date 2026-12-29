@@ -42,6 +42,7 @@ function readResult(result: Record<string, unknown>): ScenarioResult {
     detail: isKnown ? (text(result.detail) ?? "") : "This report has a verdict this page doesn't know, so no result is shown.",
     txHashes: Array.isArray(result.txHashes) ? result.txHashes.filter((hash) => typeof hash === "string") : [],
     durationMs: typeof result.durationMs === "number" ? result.durationMs : 0,
+    ...(isLedgers(result.ledgers) && { ledgers: result.ledgers }),
     ...(isWithdrawal(result.withdrawal) && { withdrawal: result.withdrawal }),
   };
 }
@@ -55,6 +56,10 @@ const isCredit = (value: unknown): value is CustomerCredit =>
   isRecord(value) && [value.customerId, value.expected, value.observed].every((field) => typeof field === "string");
 
 const isStroops = (value: unknown) => typeof value === "string" && /^\d+$/.test(value);
+
+/** The ledger each transaction is in, by hash. */
+const isLedgers = (value: unknown): value is Record<string, number> =>
+  isRecord(value) && Object.values(value).every((ledger) => Number.isInteger(ledger));
 
 const isWithdrawal = (value: unknown): value is WithdrawalAttempt =>
   isRecord(value) &&

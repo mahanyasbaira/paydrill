@@ -294,6 +294,12 @@ html {
   transition-delay: 0s;
 }
 
+.landing > p {
+  flex: 1 1 260px;
+  max-width: 34ch;
+  color: var(--on-stage-soft);
+}
+
 .landing dl {
   display: flex;
   flex-wrap: wrap;

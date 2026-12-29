@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import careful from "../../../../docs/evidence/careful-shop-16-scenarios.json";
-import naive from "../../../../docs/evidence/naive-shop-16-scenarios.json";
+import careful from "../../../../docs/evidence/careful-shop-matched.json";
+import naive from "../../../../docs/evidence/naive-shop-matched.json";
 import tallWells from "../../judge/film/wells-tall.json";
 import wideWells from "../../judge/film/wells-wide.json";
 import { diveAt, follow, frameAt, loadingOrder, nearestLoaded, scrolledThrough, turnBackFrom, WELLS } from "../../judge/film.ts";
