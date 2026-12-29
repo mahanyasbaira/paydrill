@@ -18,7 +18,7 @@ export interface ShopConfig {
 }
 
 export function loadShopConfig(shop: SampleShop): ShopConfig {
-  const required = settings();
+  const required = settings(readEnv());
   if (required("PAYDRILL_NETWORK_PASSPHRASE") !== Networks.TESTNET) {
     throw new Error("The sample shops only run on testnet");
   }
@@ -33,14 +33,26 @@ export function loadShopConfig(shop: SampleShop): ShopConfig {
 }
 
 /** Kept apart from the config: only withdrawals need a key. */
-export function loadVaultAdmin(shop: SampleShop): Keypair {
-  return Keypair.fromSecret(settings()(`PAYDRILL_${shop}_SECRET`));
+export function loadVaultAdmin(shop: SampleShop, env: NodeJS.Dict<string> = readEnv()): Keypair {
+  const name = `PAYDRILL_${shop}_SECRET`;
+  const secret = settings(env)(name);
+  try {
+    return Keypair.fromSecret(secret);
+  } catch {
+    // Never repeats the value: it is a secret even when it is wrong.
+    throw new Error(`${name} is not a valid secret key. Run "pnpm setup:testnet --force".`);
+  }
 }
 
-function settings(): (name: string) => string {
+/** The repo's .env, overridden by the process environment. */
+function readEnv(): NodeJS.Dict<string> {
   const file = existsSync(ENV_PATH) ? parseEnv(readFileSync(ENV_PATH, "utf8")) : {};
+  return { ...file, ...process.env };
+}
+
+function settings(env: NodeJS.Dict<string>): (name: string) => string {
   return (name) => {
-    const value = process.env[name] ?? file[name];
+    const value = env[name];
     if (!value) throw new Error(`${name} is not set. Run "pnpm setup:testnet" first.`);
     return value;
   };

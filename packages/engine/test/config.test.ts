@@ -39,6 +39,11 @@ test.each(["PAYDRILL_ISSUER_SECRET", "PAYDRILL_PAYER_SECRETS"])("a broken %s is 
   expect(message).not.toContain(broken);
 });
 
+test("refuses a wrong issuer that is really the asset's own issuer", () => {
+  const message = failure({ PAYDRILL_WRONG_ISSUER: issuer.publicKey() });
+  expect(message).toContain("PAYDRILL_WRONG_ISSUER must be a different account from PAYDRILL_ASSET_ISSUER");
+});
+
 test("setup explains what is missing before it touches the network", async () => {
   expect(await setupProblem({})).toContain("PAYDRILL_ASSET_CODE is not set");
   expect(await setupProblem({ ...env, PAYDRILL_ISSUER_SECRET: undefined })).toContain("PAYDRILL_ISSUER_SECRET is not set");

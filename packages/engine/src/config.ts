@@ -70,10 +70,17 @@ export function loadConfig(env: NodeJS.Dict<string> = readEnv()): EngineConfig {
       `PAYDRILL_ISSUER_SECRET belongs to ${issuer.publicKey()}, but the asset's issuer is ${asset.getIssuer()}. ${RECOVERY}`,
     );
   }
+  const wrongIssuer = required("PAYDRILL_WRONG_ISSUER");
+  // Otherwise the counterfeit is the real asset, and a correct target would fail for crediting it.
+  if (wrongIssuer === asset.getIssuer()) {
+    throw new Error(
+      `PAYDRILL_WRONG_ISSUER must be a different account from PAYDRILL_ASSET_ISSUER. ${RECOVERY}`,
+    );
+  }
   return {
     rpcUrl: env.PAYDRILL_RPC_URL ?? TESTNET_RPC_URL,
     asset,
-    wrongIssuerAsset: new Asset(code, required("PAYDRILL_WRONG_ISSUER")),
+    wrongIssuerAsset: new Asset(code, wrongIssuer),
     issuer,
     payers: required("PAYDRILL_PAYER_SECRETS")
       .split(",")
