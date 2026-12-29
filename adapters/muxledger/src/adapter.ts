@@ -39,6 +39,10 @@ export function createAdapter({ muxLedgerUrl, apiToken, asset }: AdapterConfig):
     try {
       const { pathname } = new URL(request.url ?? "/", "http://localhost");
       if (request.method === "POST" && pathname === "/drill/customers") {
+        // Browsers ask before sending JSON to another site, so this keeps web pages from creating customers.
+        if (!request.headers["content-type"]?.startsWith("application/json")) {
+          return reply(415, { error: "Send application/json" });
+        }
         const customerId = await readCustomerId(request);
         if (!customerId) return reply(400, { error: "customerId must be a non-empty string" });
         const customer = await muxLedger("/customers", {

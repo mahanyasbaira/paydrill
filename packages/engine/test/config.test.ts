@@ -1,4 +1,4 @@
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, Networks } from "@stellar/stellar-sdk";
 import { expect, test } from "vitest";
 import { loadConfig } from "../src/config.ts";
 import { setupProblem } from "../src/setup/setup.ts";
@@ -47,5 +47,13 @@ test("refuses a wrong issuer that is really the asset's own issuer", () => {
 test("setup explains what is missing before it touches the network", async () => {
   expect(await setupProblem({})).toContain("PAYDRILL_ASSET_CODE is not set");
   expect(await setupProblem({ ...env, PAYDRILL_ISSUER_SECRET: undefined })).toContain("PAYDRILL_ISSUER_SECRET is not set");
-  expect(await setupProblem(env)).toBe("PAYDRILL_CAREFUL_VAULT is not set.");
+  expect(await setupProblem(env)).toBe("PAYDRILL_NETWORK_PASSPHRASE is not set.");
+  const testnet = { ...env, PAYDRILL_NETWORK_PASSPHRASE: Networks.TESTNET };
+  expect(await setupProblem(testnet)).toBe("PAYDRILL_CAREFUL_ACCOUNT is not set.");
+  const shop = Keypair.random();
+  const careful = { ...testnet, PAYDRILL_CAREFUL_ACCOUNT: shop.publicKey(), PAYDRILL_CAREFUL_SECRET: shop.secret() };
+  expect(await setupProblem(careful)).toBe("PAYDRILL_CAREFUL_VAULT is not set.");
+  const other = Keypair.random().secret();
+  const mixedUp = await setupProblem({ ...careful, PAYDRILL_CAREFUL_VAULT: "C", PAYDRILL_CAREFUL_SECRET: other });
+  expect(mixedUp).toBe("PAYDRILL_CAREFUL_SECRET is not the key for PAYDRILL_CAREFUL_ACCOUNT.");
 });

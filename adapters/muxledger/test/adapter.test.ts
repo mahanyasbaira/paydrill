@@ -19,7 +19,11 @@ async function openAdapter(muxLedger: RequestListener) {
 }
 
 const createAlice = (url: string) =>
-  fetch(`${url}/drill/customers`, { method: "POST", body: JSON.stringify({ customerId: "alice" }) });
+  fetch(`${url}/drill/customers`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ customerId: "alice" }),
+  });
 
 test("passes on MuxLedger's own address and received amount", async () => {
   const seen: string[] = [];
@@ -46,6 +50,17 @@ test("passes on MuxLedger's own address and received amount", async () => {
     "POST /v1/destinations Bearer secret",
     "GET /v1/operator/customers/c-1 Bearer secret",
   ]);
+});
+
+test("a web page can't create a customer without the browser asking first", async () => {
+  let calls = 0;
+  const url = await openAdapter((_request, response) => {
+    calls++;
+    response.end("{}");
+  });
+  const body = JSON.stringify({ customerId: "alice" });
+  expect((await fetch(`${url}/drill/customers`, { method: "POST", body })).status).toBe(415);
+  expect(calls).toBe(0);
 });
 
 test("an outage is an error, never a zero balance", async () => {

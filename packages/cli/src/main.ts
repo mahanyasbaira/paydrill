@@ -1,4 +1,5 @@
 import {
+  DEFAULT_TIMING,
   loadConfig,
   messageOf,
   openTestnetLanes,
@@ -35,6 +36,10 @@ async function main(): Promise<number> {
       ledger: await openTestnetLedger(config),
       asset: config.asset,
       amountSeed: args.amountSeed,
+      timing: {
+        ...DEFAULT_TIMING,
+        ...(args.creditDeadlineMs && { creditDeadlineMs: args.creditDeadlineMs }),
+      },
       engineCommit: readEngineCommit(),
       onEvent: printProgress,
     });
