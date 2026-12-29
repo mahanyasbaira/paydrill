@@ -14,7 +14,7 @@ export type DepositKind = DepositAddress["kind"];
 
 export interface TargetCustomer {
   customerId: string;
-  addresses: Partial<Record<DepositKind, DepositAddress>>;
+  addresses: { [Kind in DepositKind]?: Extract<DepositAddress, { kind: Kind }> };
   /** The plain contract address, with nothing to say whose deposit it is. */
   contract?: string;
   asset: Asset;

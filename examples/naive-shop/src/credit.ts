@@ -15,6 +15,7 @@ export class NaiveLedger {
   handle(event: TransferEvent): void {
     // MISTAKE: trusts the asset named in the event, and checks only its code. It
     // never looks at event.contractId, so any contract can forge a deposit.
+    // MISTAKE: skips "mint", which is how a payment from the issuer is reported.
     const [name, , to, asset] = event.topics;
     if (name !== "transfer" || !String(asset).startsWith(`${this.config.asset.code}:`)) return;
     if (to !== this.config.vault && to !== this.config.account) return;

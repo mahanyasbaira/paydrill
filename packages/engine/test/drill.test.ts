@@ -29,7 +29,7 @@ const withVerdict = (report: DrillReport, verdict: Verdict) =>
 
 test("a correct target passes everything", async () => {
   const { report, events } = await drill(creditExactly);
-  expect(withVerdict(report, "pass")).toHaveLength(12);
+  expect(withVerdict(report, "pass")).toHaveLength(15);
   expect(report.results.every(({ txHashes }) => txHashes.length > 0)).toBe(true);
   expect(events.at(0)?.type).toBe("run-started");
   expect(events.at(-1)).toEqual({ type: "run-finished", report });
@@ -94,7 +94,24 @@ test("a second credit that arrives late is still caught", async () => {
 test("addresses the target does not offer are skipped, not failed", async () => {
   const { report } = await drill(creditExactly, { w: undefined, contract: undefined });
   expect(withVerdict(report, "skipped")).toEqual(["w-address", "no-id", "wrong-issuer"]);
-  expect(withVerdict(report, "pass")).toHaveLength(9);
+  expect(withVerdict(report, "pass")).toHaveLength(12);
+});
+
+test("a target with only a memo address still gets the contract call and path payment", async () => {
+  const { report } = await drill(creditExactly, { w: undefined, m: undefined, contract: undefined });
+  expect(withVerdict(report, "pass")).toEqual(
+    expect.arrayContaining(["contract-call-to-memo-address", "path-payment", "issuer-payment"]),
+  );
+});
+
+test("a target with only a W address skips the classic account scenarios", async () => {
+  const { report } = await drill(creditExactly, { m: undefined, g: undefined });
+  expect(withVerdict(report, "skipped")).toEqual([
+    "m-address",
+    "g-address-memo",
+    "contract-call-to-memo-address",
+    "path-payment",
+  ]);
 });
 
 test("refuses a target that accepts a different asset before paying anything", async () => {
