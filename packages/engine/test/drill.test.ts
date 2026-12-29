@@ -96,6 +96,26 @@ test("one deposit per transaction loses a customer's money", async () => {
   expect(withVerdict(report, "fail")).toEqual(["two-customers-one-transaction"]);
 });
 
+test("two customers with each other's money fail, even though the total is right", async () => {
+  const seen = new Map<number, Deposit[]>();
+  const { report } = await drill((customers, deposit) => {
+    const pair = seen.get(deposit.transaction) ?? [];
+    seen.set(deposit.transaction, [...pair, deposit]);
+    if (!deposit.genuine) return;
+    if (pair.length === 0) return creditExactly(customers, deposit);
+    const [first] = pair as [Deposit];
+    // Undo the first credit, then pay both the wrong way round.
+    creditExactly(customers, { ...first, amount: -first.amount });
+    creditExactly(customers, { ...first, id: deposit.id });
+    creditExactly(customers, { ...deposit, id: first.id });
+  });
+  const result = report.results.find(({ id }) => id === "two-customers-one-transaction")!;
+  const total = (field: "expected" | "observed") =>
+    result.credits.reduce((sum, credit) => sum + BigInt(credit[field]), 0n);
+  expect(total("observed")).toBe(total("expected"));
+  expect(withVerdict(report, "fail")).toEqual(["two-customers-one-transaction"]);
+});
+
 test("a second credit that arrives late is still caught", async () => {
   const { report } = await drill((customers, deposit) => {
     creditExactly(customers, deposit);

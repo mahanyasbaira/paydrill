@@ -47,14 +47,14 @@ export interface Scenario extends ScenarioInfo {
 export class ScenarioSkipped extends Error {}
 
 const KIND_NAMES: Record<DepositKind, string> = {
-  w: "W address",
-  m: "M address",
-  g: "G address with a memo id",
+  w: "a W address",
+  m: "an M address",
+  g: "a G address with a memo id",
 };
 
 export function addressOf(customer: TargetCustomer, kind: DepositKind): DepositAddress {
   const address = customer.addresses[kind];
-  if (!address) throw new ScenarioSkipped(`The target does not offer a ${KIND_NAMES[kind]}.`);
+  if (!address) throw new ScenarioSkipped(`The target does not offer ${KIND_NAMES[kind]}.`);
   return address;
 }
 
