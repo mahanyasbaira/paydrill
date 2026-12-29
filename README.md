@@ -4,6 +4,8 @@
 
 Paydrill is a release check for teams adding Stellar deposit addresses. You point it at a test copy of your deposit system. It sends real testnet payments, including forged ones, and checks who got credited.
 
+**See it now:** [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill) shows a recorded testnet run. There's nothing to install.
+
 ![The report page: a tray with one well per case, and two of them empty](docs/screenshots/recorded-report.png)
 
 Two things it caught in Naive Shop, a sample we wrote with mistakes left in on purpose:
@@ -39,7 +41,7 @@ pnpm --filter @paydrill/web judge:build
 pnpm --filter @paydrill/web judge:preview
 ```
 
-Open http://127.0.0.1:4300. It's a static page made from the reports in [`docs/evidence`](docs/evidence), and `apps/web/dist-judge` can be hosted anywhere.
+Open http://127.0.0.1:4300. It's a static page made from the reports in [`docs/evidence`](docs/evidence), and `apps/web/dist-judge` can be hosted anywhere. The same page is live at [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill).
 
 ### From the command line
 
@@ -213,7 +215,7 @@ pnpm --filter @paydrill/web build
 ## Limits
 
 - Testnet only.
-- No outside team has used it yet. We ran it on MuxLedger ourselves, and every mistake it has caught so far is one we planted.
+- No outside team has used it yet. We ran it on MuxLedger ourselves, and every mistake shown here is one we planted.
 - Your system has to add the two endpoints and accept the drill's test asset.
 - It watches every customer it created during the run. A wrong credit to one of your other customers would be missed.
 - A credit that takes longer than 45 seconds counts as missing, and one that changes after the last read isn't seen.
