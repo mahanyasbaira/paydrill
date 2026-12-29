@@ -1,131 +1,415 @@
-/* The opening: a field of marigold, and a coin that acts out what happened. */
+/* The opening: a pinned film of the tray, which the reader's own scrolling flies into. */
+html {
+  scroll-padding-top: 0;
+}
+
 :root {
-  --field: #ffb400;
-  --field-shade: #eda400;
-  --on-field: #1d1d1f;
-  --on-field-soft: #473200;
+  --stage: #07140e;
+  --on-stage: #f1f4ec;
+  --on-stage-soft: #c3d0c6;
 }
 
-.hero {
+/* The bar floats over the film, then takes the page's colours under it. */
+.top-bar {
+  position: absolute;
+  inset-inline: 0;
+  background: transparent;
+  backdrop-filter: none;
+  color: var(--on-stage);
+}
+
+.top-bar-end {
+  color: inherit;
+}
+
+.top-bar > div {
+  max-width: none;
+}
+
+.tray {
+  --dive: 0;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: clamp(700px, 100svh, 900px);
-  overflow: clip;
-  background: var(--field);
-  color: var(--on-field);
+  height: 320svh;
+  background: var(--stage);
+  color: var(--on-stage);
 }
 
-/* The scene is behind the words, so the coin falls past the headline. */
-.hero canvas {
+.tray[data-still] {
+  height: auto;
+}
+
+.stage {
+  --light-x: 30%;
+  --light-y: 40%;
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 560px;
+  overflow: clip;
+}
+
+.stage :focus-visible {
+  outline-color: var(--brass);
+}
+
+/* Always covers the stage at the film's own shape, so the wells can be placed by percentage. */
+.film {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: max(100%, 160svh, 896px);
+  aspect-ratio: 16 / 10;
+  translate: -50% 0;
+}
+
+.film[data-layout="tall"] {
+  width: max(100%, 50svh, 280px);
+  aspect-ratio: 1 / 2;
+}
+
+/* On an upright tablet the whole tray fits across, and fades into the wall above it. */
+@media (min-width: 640px) and (max-aspect-ratio: 1/1) {
+  .film {
+    bottom: 13svh;
+    width: 122%;
+    mask-image: linear-gradient(transparent, #000 30%, #000 90%, transparent);
+  }
+}
+
+.film > :is(img, video, canvas) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.film > video {
+  opacity: 0;
+}
+
+.film > video[data-on] {
+  opacity: 1;
+}
+
+.film > canvas {
+  visibility: hidden;
+}
+
+.lamp {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle 340px at var(--light-x) var(--light-y),
+    rgb(255 226 170 / 0.5),
+    rgb(255 226 170 / 0.16) 45%,
+    transparent
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+}
+
+@media (hover: hover) {
+  .stage:hover .lamp {
+    opacity: calc(1 - var(--dive) * 2);
+  }
+}
+
+.wells button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
 }
 
-.hero-copy,
-.replay {
-  position: relative;
+.tray[data-away] .wells {
+  visibility: hidden;
+}
+
+.well-label {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - 6px);
+  left: 50%;
+  display: grid;
+  width: max-content;
+  max-width: 230px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f6f8f5;
+  color: #10231a;
+  font: 550 0.9375rem/1.25 var(--sans);
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  translate: -50% 6px;
+  transition:
+    opacity 140ms var(--ease),
+    translate 140ms var(--ease);
+}
+
+.well-label small {
+  color: #1a7a3c;
+  font-size: 0.875rem;
+}
+
+.well-label[data-verdict="fail"] small {
+  color: #b9201c;
+}
+
+@media (hover: hover) {
+  .wells button:hover .well-label {
+    opacity: 1;
+    translate: -50% 0;
+  }
+
+  .wells button:hover {
+    z-index: 1;
+  }
+}
+
+/* The words leave early in the dive, and the figures come up once the camera lands. */
+.opening {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  gap: 20px clamp(32px, 6vw, 96px);
+  padding: clamp(76px, 11svh, 116px) clamp(16px, 4vw, 32px) 0;
+  opacity: calc(1 - var(--dive) * 6);
+  translate: 0 calc(var(--dive) * -140px);
   pointer-events: none;
 }
 
-.replay-controls {
+.tray[data-away] .opening * {
+  pointer-events: none;
+}
+
+.opening h1 {
+  font-size: clamp(2.375rem, 1rem + 4.7vw, 5.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+
+.opening h1 :is(span, em) {
+  display: block;
+  animation: focus-in 900ms var(--ease) both;
+}
+
+/* Ibarra is small on its body, so it's set larger to stand level with the sans. */
+.opening h1 em {
+  font-family: var(--serif);
+  font-size: 1.1em;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  animation-delay: 120ms;
+}
+
+/* Only the line that changed moves when the shop does. */
+.opening h1:not([data-first]) span {
+  animation: none;
+}
+
+.opening h1:not([data-first]) em {
+  animation-duration: 600ms;
+  animation-delay: 0ms;
+}
+
+@keyframes focus-in {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+    translate: 0 0.16em;
+  }
+}
+
+.opening-side {
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: 18px;
+}
+
+.opening-side p {
+  max-width: 40ch;
+  color: var(--on-stage-soft);
+}
+
+.tray-controls {
+  display: flex;
+  gap: 8px;
   pointer-events: auto;
 }
 
-.hero .top-bar {
-  position: relative;
-  background: transparent;
-  backdrop-filter: none;
+.stage .segmented {
+  background: rgb(241 244 236 / 0.14);
+  backdrop-filter: blur(16px);
 }
 
-.hero .top-bar-end {
+.stage .segmented button[data-state="on"] {
+  background: var(--on-stage);
+  color: #10231a;
+}
+
+.stage .icon-button {
+  border-radius: 10px;
+  background: rgb(241 244 236 / 0.14);
   color: inherit;
 }
 
-.hero :focus-visible {
-  outline-color: var(--on-field);
+.stage .icon-button:hover {
+  background: rgb(241 244 236 / 0.24);
 }
 
-.hero-copy {
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  padding: clamp(16px, 3vh, 36px) 20px 0;
-  text-align: center;
-}
-
-.hero h1 {
-  font-size: clamp(1.875rem, 0.72rem + 5.8vw, 4.75rem);
-  font-weight: 750;
-  line-height: 1;
-  letter-spacing: -0.042em;
-}
-
-.hero h1 span {
-  display: block;
-}
-
-.hero-copy p {
-  max-width: 62ch;
-  color: var(--on-field-soft);
-  text-wrap: balance;
-  font-size: clamp(1.0625rem, 0.98rem + 0.3vw, 1.1875rem);
-}
-
-.replay {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  margin-top: auto;
-  padding-bottom: 28px;
-}
-
-/* Room for the longer sentence, so the scene above never shifts. */
-.caption {
-  display: grid;
-  align-items: end;
-  max-width: none;
-  padding-inline: 20px;
-  font-size: 1.0625rem;
-  text-align: center;
-}
-
-.caption strong {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.replay-controls {
+.landing {
+  position: absolute;
+  inset: auto 0 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  padding-inline: 16px;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px 48px;
+  padding: 0 clamp(16px, 4vw, 32px) clamp(24px, 5svh, 48px);
+  visibility: hidden;
+  opacity: 0;
+  filter: blur(10px);
+  translate: 0 16px;
+  transition:
+    opacity 500ms var(--ease),
+    filter 500ms var(--ease),
+    translate 500ms var(--ease),
+    visibility 0s 500ms;
 }
 
-.hero .segmented {
-  background: var(--field-shade);
+.tray[data-landed] .landing {
+  visibility: visible;
+  opacity: 1;
+  filter: none;
+  translate: 0 0;
+  transition-delay: 0s;
 }
 
-.hero .segmented button[data-state="on"] {
-  background: #ffffff;
+.landing dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px clamp(32px, 7vw, 112px);
 }
 
-.button-ink {
-  background: var(--on-field);
-  color: #ffffff;
+.landing dt {
+  color: var(--on-stage-soft);
+  font-size: 1.125rem;
 }
 
-.button-ink:hover {
-  background: #3a3a3e;
+.landing dd {
+  font-size: clamp(2.5rem, 1.4rem + 4.4vw, 5rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
 }
 
-@media (max-width: 719px) {
-  .caption {
-    min-height: 3lh;
+.button-brass {
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.button-brass:hover {
+  background: var(--brass-hover);
+}
+
+/* Without the dive, the figures follow the film. */
+.tray[data-still] .landing {
+  position: static;
+  visibility: visible;
+  padding-block: 32px 40px;
+  opacity: 1;
+  filter: none;
+  translate: none;
+  transition: none;
+}
+
+.tray[data-still] .stage {
+  position: relative;
+  height: auto;
+  overflow: visible;
+}
+
+@media (min-width: 900px) {
+  .opening {
+    grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .opening {
+    align-content: start;
+    height: 100%;
+    padding-bottom: 20px;
+  }
+
+  .opening-side {
+    display: contents;
+  }
+
+  .tray-controls {
+    position: absolute;
+    bottom: 20px;
+    left: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening h1 :is(span, em) {
+    animation: none;
+  }
+}
+
+/* The key to the tray */
+
+.key {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 28px 20px;
+  margin-bottom: 40px;
+}
+
+.key img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+
+.key h3 {
+  margin-top: 14px;
+  font-size: 1.125rem;
+}
+
+.key p {
+  color: var(--muted);
+}
+
+@media (max-width: 639px) {
+  .key {
+    gap: 16px;
+  }
+
+  .key li {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    align-content: center;
+    column-gap: 16px;
+  }
+
+  .key img {
+    grid-row: 1 / 3;
+  }
+
+  .key h3 {
+    align-self: end;
+    margin: 0;
   }
 }
 

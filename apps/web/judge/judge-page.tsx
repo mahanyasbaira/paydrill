@@ -10,7 +10,8 @@ import { copy } from "../src/lib/copy.ts";
 import { formatRunTime } from "../src/lib/report.ts";
 import { countVerdicts, summarizeVerdicts, type ScenarioStatus } from "../src/lib/run-state.ts";
 import { naiveShop, recordings, resultOf, type Recording } from "./recordings.ts";
-import { Replay } from "./replay.tsx";
+import { well } from "./film-files.ts";
+import { Tray } from "./tray.tsx";
 
 const REPOSITORY = "https://github.com/mahanyasbaira/paydrill";
 const LEAD = "issuer-payment";
@@ -36,21 +37,13 @@ export function JudgePage() {
 
   return (
     <>
-      <div className="hero">
-        <TopBar home={<span className="wordmark">Paydrill</span>}>
-          <a className="button button-text" href={REPOSITORY}>
-            <IconBrandGithub size={18} stroke={1.75} aria-hidden />
-            Source
-          </a>
-        </TopBar>
-        <div className="hero-copy">
-          <h1>
-            <span>The payment arrived.</span> <span>The credit didn’t.</span>
-          </h1>
-          <p>Paydrill sends real testnet payments to your deposit system and finds the customers it forgets to credit.</p>
-        </div>
-        <Replay />
-      </div>
+      <TopBar home={<span className="wordmark">Paydrill</span>}>
+        <a className="button button-text" href={REPOSITORY}>
+          <IconBrandGithub size={18} stroke={1.75} aria-hidden />
+          Source
+        </a>
+      </TopBar>
+      <Tray shop={shop} onShop={setShop} onOpen={open} />
 
       <main className="page">
         <section id="cases" aria-labelledby="cases-heading">
@@ -61,6 +54,7 @@ export function JudgePage() {
               mistakes left in on purpose. The shops were paid different amounts, so compare each with its own payments.
             </p>
           </header>
+          <Key />
           <CaseInspector
             cases={cases}
             selected={selected}
@@ -89,6 +83,28 @@ export function JudgePage() {
       </footer>
       <Toaster position="bottom-center" />
     </>
+  );
+}
+
+const KEY = [
+  ["coin", "One gold coin", "Handled correctly, including when the right credit was nothing."],
+  ["empty", "Empty", "A customer was paid and never credited."],
+  ["fake", "Grey slug", "Credited for a token that isn't the real asset."],
+  ["extra", "Two coins", "Credited with a payment meant for a different id as well."],
+] as const;
+
+/** What each kind of well in the film stands for. */
+function Key() {
+  return (
+    <ul className="key" aria-label="How to read the tray">
+      {KEY.map(([kind, name, meaning]) => (
+        <li key={kind}>
+          <img src={well(kind)} alt="" width={400} height={312} loading="lazy" />
+          <h3>{name}</h3>
+          <p>{meaning}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 

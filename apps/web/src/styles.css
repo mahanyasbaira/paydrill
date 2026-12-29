@@ -1,29 +1,33 @@
-/* Apple's neutral greys and type, with ink for anything you can press. Green and red only ever mean a result. */
+/* Racing green, brass and the pale green of ledger paper. Green and red on their own only ever mean a result. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #161617);
-  --grouped: light-dark(#f5f5f7, #1d1d1f);
-  --surface: light-dark(#ffffff, #2a2a2d);
-  --fill: light-dark(#e8e8ed, #3a3a3e);
-  --fill-hover: light-dark(#dedee3, #46464b);
-  --fg: light-dark(#1d1d1f, #f5f5f7);
-  --muted: light-dark(#62626a, #a1a1a8);
-  --separator: light-dark(#d8d8de, #3f3f44);
-  --accent: light-dark(#1d1d1f, #f5f5f7);
-  --accent-hover: light-dark(#3a3a3e, #dcdce0);
-  --on-accent: light-dark(#ffffff, #1d1d1f);
-  --link: light-dark(#1d1d1f, #f5f5f7);
-  --success: light-dark(#1a7a33, #3fd05f);
-  --danger: light-dark(#c9141d, #ff6b64);
-  --danger-fill: light-dark(#d9212a, #ff5a52);
-  --warning: light-dark(#8f5600, #ffb340);
-  --track: light-dark(#e8e8ed, #3a3a3e);
-  --bar: light-dark(#86868b, #98989f);
+  --bg: light-dark(#f6f8f5, #0b1510);
+  --grouped: light-dark(#e9eee8, #111f18);
+  --surface: light-dark(#fdfefc, #172a20);
+  --fill: light-dark(#dbe3da, #21392c);
+  --fill-hover: light-dark(#cfd9ce, #2a4637);
+  --fg: light-dark(#10231a, #edf2ea);
+  --muted: light-dark(#4d6156, #a2b5a8);
+  --separator: light-dark(#ccd6cb, #294335);
+  --accent: light-dark(#0f4430, #e2b566);
+  --accent-hover: light-dark(#17583f, #efc67c);
+  --on-accent: light-dark(#ffffff, #10231a);
+  --link: light-dark(#0f4430, #e2b566);
+  --brass: #e2b566;
+  --brass-hover: #efc67c;
+  --on-brass: #10231a;
+  --success: light-dark(#1a7a3c, #58cf7f);
+  --danger: light-dark(#b9201c, #ff8074);
+  --danger-fill: light-dark(#cf2f28, #f4685c);
+  --warning: light-dark(#8a5700, #ffb84d);
+  --track: light-dark(#dbe3da, #21392c);
+  --bar: light-dark(#7d9185, #7f988a);
   --scrim: rgb(0 0 0 / 0.4);
-  --bar-glass: light-dark(rgb(255 255 255 / 0.78), rgb(22 22 23 / 0.78));
-  --lift: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px rgb(0 0 0 / 0.07);
+  --bar-glass: light-dark(rgb(246 248 245 / 0.8), rgb(11 21 16 / 0.8));
+  --lift: 0 0 0 1px rgb(12 40 26 / 0.06), 0 1px 2px rgb(12 40 26 / 0.07), 0 16px 40px rgb(12 40 26 / 0.09);
 
-  --sans: -apple-system, BlinkMacSystemFont, "Inter Variable", system-ui, sans-serif;
+  --sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --serif: "Ibarra Real Nova", "Iowan Old Style", Georgia, serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius-control: 8px;
   --radius-list: 12px;
@@ -80,21 +84,21 @@ body {
 
 h1 {
   font-size: clamp(2.125rem, 1.5rem + 2.6vw, 3.25rem);
-  font-weight: 700;
-  line-height: 1.07;
-  letter-spacing: -0.028em;
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
 }
 
 h2 {
-  font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.024em;
+  font-size: clamp(2rem, 1.5rem + 2.1vw, 3.125rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.033em;
 }
 
 h3 {
-  font-size: 1.375rem;
-  font-weight: 650;
+  font-size: 1.5rem;
+  font-weight: 550;
   line-height: 1.2;
   letter-spacing: -0.018em;
 }
@@ -171,9 +175,9 @@ code {
   align-items: center;
   min-height: 44px;
   color: inherit;
-  font-size: 1.1875rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   text-decoration: none;
 }
 
@@ -292,7 +296,7 @@ code {
 }
 
 .segmented button[data-state="on"] {
-  background: var(--surface);
+  background: light-dark(var(--surface), #3a5c49);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
 }
 
@@ -552,8 +556,8 @@ code {
 }
 
 .bar dd {
-  font-size: 1.375rem;
-  font-weight: 650;
+  font-size: 1.5rem;
+  font-weight: 550;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
