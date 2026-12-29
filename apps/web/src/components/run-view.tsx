@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRun, type Connection } from "../hooks/use-run.ts";
 import { homePath } from "../lib/route.ts";
-import { countVerdicts, type RunState } from "../lib/run-state.ts";
+import { countVerdicts, scenarioStatus, type RunState } from "../lib/run-state.ts";
 import { Link } from "./link.tsx";
 import { Notice } from "./notice.tsx";
 import { ScenarioList, scenarioAnchor } from "./scenario-list.tsx";
@@ -41,6 +41,7 @@ export function RunView({ runId, navigate }: RunViewProps) {
   const { run, connection, reconnect } = useRun(runId);
   const heading = useRef<HTMLHeadingElement>(null);
   const title = connection === "missing" ? "Run not found" : headline(run);
+  const current = run.scenarios.find((scenario) => scenarioStatus(scenario, run.phase) === "running");
   const failures = run.scenarios.filter(({ result }) => result?.verdict === "fail" || result?.verdict === "error");
 
   useEffect(() => heading.current?.focus({ preventScroll: true }), [runId]);
@@ -50,7 +51,7 @@ export function RunView({ runId, navigate }: RunViewProps) {
 
   return (
     <main className="layout">
-      <section className="panel">
+      <section className="panel panel-run">
         <h1 ref={heading} tabIndex={-1}>
           {title}
         </h1>
@@ -62,6 +63,7 @@ export function RunView({ runId, navigate }: RunViewProps) {
               </p>
             )}
             <dl className="facts">
+              {current && <Fact name="Now" value={current.info.title} />}
               {run.targetUrl && <Fact name="Target" value={run.targetUrl} />}
               <Fact name="Network" value="Stellar testnet" />
               {run.startedAt && <Fact name="Started" value={new Date(run.startedAt).toLocaleString()} />}
@@ -72,7 +74,7 @@ export function RunView({ runId, navigate }: RunViewProps) {
         {run.phase === "failed" && (
           <Notice tone="problem" title="The engine couldn't finish this run">
             <p>{run.failure}</p>
-            <p>Results below are real but incomplete. Fix the cause and start a new drill.</p>
+            <p>Finished results below still stand, but the run is incomplete. Fix the cause and start a new drill.</p>
           </Notice>
         )}
         {run.phase === "finished" && failures.length > 0 && (
@@ -99,7 +101,7 @@ export function RunView({ runId, navigate }: RunViewProps) {
         <h2 id="results-heading">Results</h2>
         {run.scenarios.length > 0 ? (
           <>
-            <p className="hint">Amounts are in whole units of the test asset. One stroop is 0.0000001.</p>
+            <p className="hint">Amounts are in units of the test asset. One stroop is 0.0000001.</p>
             <ScenarioList run={run} />
           </>
         ) : (

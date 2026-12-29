@@ -57,7 +57,7 @@ export const mockScenarios: MockScenario[] = [
     id: "m-classic",
     title: "M address on a classic account",
     why: "Many wallets still send to M addresses, so support for W must not break them.",
-    payments: 1,
+    payments: 0,
     careful: { verdict: "skipped", credits: [], detail: "The target didn't give out an M address." },
   },
   {

@@ -194,6 +194,16 @@ code {
   .panel {
     align-self: start;
   }
+
+  /* Keeps the running tally in view while results arrive further down. */
+  .panel-run {
+    position: sticky;
+    top: 0;
+    max-height: 100dvh;
+    margin: -24px -8px;
+    padding: 24px 8px;
+    overflow-y: auto;
+  }
 }
 
 /* Controls */
@@ -280,6 +290,10 @@ legend {
 .field-problem {
   color: var(--danger);
   font-weight: 600;
+}
+
+.start .button {
+  margin-top: 8px;
 }
 
 .start fieldset {
@@ -391,6 +405,7 @@ legend {
 /* Scenarios: one sheet with ruled rows, like a statement being reconciled */
 
 .scenarios {
+  overflow: clip;
   margin-top: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -466,6 +481,7 @@ legend {
 
 .credits {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
 }
 
@@ -480,6 +496,14 @@ legend {
   padding-left: 0;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+.credits th:nth-child(2) {
+  width: 28%;
+}
+
+.credits th:nth-child(3) {
+  width: 38%;
 }
 
 .credits thead th {
@@ -499,7 +523,7 @@ legend {
 .credits td {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .credits mark {
@@ -517,10 +541,16 @@ legend {
   font-family: var(--sans);
 }
 
-.transactions {
+.transactions,
+.transactions ul {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0 20px;
+}
+
+.transactions p {
+  color: var(--muted);
 }
 
 .transactions li {
@@ -570,7 +600,6 @@ legend {
 
   .difference {
     grid-column: 1 / -1;
-    white-space: normal;
   }
 }
 
