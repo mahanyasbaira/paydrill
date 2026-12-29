@@ -120,14 +120,24 @@ function onVisibility() {
   else if (isOn) context.resume().catch(() => {});
 }
 
+/**
+ * Done while nothing else is happening, so the first press is heard at once.
+ * Opening the first audio context makes Chrome start its audio service, and the page freezes for 150 ms while it waits.
+ * Asking what devices there are starts it without the wait. It needs no permission, and the answer isn't used.
+ */
+function getReady() {
+  if (!isOn) return;
+  loadMixer().catch(() => {});
+  navigator.mediaDevices?.enumerateDevices().catch(() => {});
+}
+
 /** Listens for presses anywhere on the page, before the page reacts to them. */
 export function listenForPresses(): () => void {
   const presses = ["pointerup", "keydown"] as const;
   for (const press of presses) document.addEventListener(press, unlock, true);
   document.addEventListener("click", onPress, true);
   document.addEventListener("visibilitychange", onVisibility);
-  // Fetched while nothing else is happening, so the first press can be heard.
-  const idle = window.setTimeout(() => void loadMixer().catch(() => {}), 2500);
+  const idle = window.setTimeout(getReady, 2500);
   return () => {
     window.clearTimeout(idle);
     for (const press of presses) document.removeEventListener(press, unlock, true);
