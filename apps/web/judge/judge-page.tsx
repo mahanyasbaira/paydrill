@@ -17,7 +17,8 @@ import { Heist } from "./heist.tsx";
 import { SoundButton } from "./sound/sound-button.tsx";
 import { Tray } from "./tray.tsx";
 
-const REPOSITORY = "https://github.com/mahanyasbaira/paydrill";
+/** Set when building, once the repository is public. Until then a link would only show visitors a 404. */
+const REPOSITORY: string | undefined = import.meta.env.VITE_REPOSITORY;
 const LEAD = "issuer-payment";
 const names = recordings.map(({ name }) => name);
 
@@ -46,10 +47,12 @@ export function JudgePage() {
     <>
       <TopBar home={<span className="wordmark">Paydrill</span>}>
         <SoundButton />
-        <a className="button button-text" href={REPOSITORY}>
-          <IconBrandGithub size={18} stroke={1.75} aria-hidden />
-          Source
-        </a>
+        {REPOSITORY && (
+          <a className="button button-text" href={REPOSITORY}>
+            <IconBrandGithub size={18} stroke={1.75} aria-hidden />
+            Source
+          </a>
+        )}
       </TopBar>
       <Tray shop={shop} onShop={setShop} onOpen={open} />
 
@@ -89,7 +92,7 @@ export function JudgePage() {
       </main>
       <footer className="page-footer">
         <p>Built by Mahanyas Baira and Siddhartha Tikaigari for Stellar Hacks: Full Orbit.</p>
-        <a href={REPOSITORY}>Source on GitHub</a>
+        {REPOSITORY && <a href={REPOSITORY}>Source on GitHub</a>}
       </footer>
       <Toaster position="bottom-center" />
     </>
@@ -123,7 +126,7 @@ function Outside() {
   const { report, file, fileName } = muxLedger;
   return (
     <section className="columns" aria-labelledby="outside-heading">
-      <h2 id="outside-heading">No false alarms on software we didn't write</h2>
+      <h2 id="outside-heading">It passed software we didn't write</h2>
       <div className="prose">
         <p>
           MuxLedger is open-source invoicing for Stellar, built by someone else. We ran an unchanged copy on our own computer and drilled it
@@ -131,7 +134,7 @@ function Outside() {
         </p>
         <p>
           The skipped cases need classic account addresses, which it doesn't have, or withdrawals, which we didn't connect. It handled every
-          case it supports, so this shows that Paydrill doesn't cry wolf. It isn't a security audit.
+          case it supports. That covers these cases only, and it isn't a security audit.
         </p>
         <div className="actions">
           <a className="button button-gray" href={file} download={fileName}>
@@ -193,7 +196,7 @@ function Exchange({ request, about, body, answer }: { request: string; about: st
 
 const MEANINGS: [ScenarioStatus, string][] = [
   ["pass", "Passed. Every customer we watched was credited exactly what they were owed."],
-  ["fail", "Mismatch. The shop reported more or less than a customer was owed."],
+  ["fail", "Mismatch. The shop reported more or less than a customer was owed, or took longer than 45 seconds to credit it."],
   ["error", "Unavailable. The check couldn't finish, so it says nothing about the shop."],
   ["skipped", "Skipped. The shop doesn't offer the kind of address this case needs."],
 ];
@@ -222,8 +225,14 @@ function Reading({ recording: { report } }: { recording: Recording }) {
         </p>
         <h3>Run it live</h3>
         <p>
-          The live drill is a separate local app. Clone the <a href={REPOSITORY}>source</a>, then run <code>pnpm install</code> and{" "}
-          <code>pnpm demo</code>.
+          The live drill is a separate app that runs on your own computer.{" "}
+          {REPOSITORY ? (
+            <>
+              Clone the <a href={REPOSITORY}>source</a>, then run <code>pnpm install</code> and <code>pnpm demo</code>.
+            </>
+          ) : (
+            "We'll link the source here when it's public."
+          )}
         </p>
       </div>
     </section>

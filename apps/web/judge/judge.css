@@ -247,6 +247,10 @@
   color: var(--on-stage-soft);
 }
 
+.opening-side .tight {
+  display: none;
+}
+
 .tray-controls {
   display: flex;
   gap: 8px;
@@ -393,8 +397,37 @@
 @media (max-width: 639px) {
   .opening {
     align-content: start;
+    gap: 12px;
     height: 100%;
+    padding-top: 68px;
     padding-bottom: 20px;
+  }
+
+  .opening-side p {
+    max-width: none;
+    font-size: clamp(0.875rem, 4vw, 1rem);
+  }
+
+  .opening-side .roomy {
+    display: none;
+  }
+
+  .opening-side .tight {
+    display: inline;
+  }
+
+  /* On a short screen the film moves down until the tray, a third of the way into it, clears the words. */
+  .film[data-layout="tall"],
+  .tray[data-still] .film[data-layout="tall"] {
+    --film-height: max(200vw, 100svh);
+    top: max(100svh - var(--film-height), 212px - var(--film-height) * 0.32);
+    bottom: auto;
+    translate: -50% 0;
+  }
+
+  /* Keeps the first line whole on the narrowest phones. */
+  .opening h1 {
+    font-size: min(2.375rem, 9.7vw);
   }
 
   .opening-side {
@@ -405,6 +438,23 @@
     position: absolute;
     bottom: 20px;
     left: 16px;
+  }
+}
+
+/* On the shortest phones the figures share a row, so the empty well stays in view above them. */
+@media (max-width: 639px) and (max-height: 620px) {
+  .landing dl {
+    flex-wrap: nowrap;
+    align-items: end;
+    gap: 24px;
+  }
+
+  .landing dt {
+    font-size: 0.8125rem;
+  }
+
+  .landing dd {
+    font-size: 1.75rem;
   }
 }
 

@@ -117,8 +117,9 @@ export function Tray({ shop, onShop, onOpen }: TrayProps) {
           </h1>
           <div className="opening-side">
             <p>
-              Paydrill sends real testnet payments to your deposit system and checks who got credited. These are two sample shops we
-              wrote, one with mistakes left in.
+              Paydrill sends real testnet payments <span className="roomy">to your deposit system </span>and checks who got credited.{" "}
+              <span className="roomy">These are two sample shops we wrote, one with mistakes left in.</span>
+              <span className="tight">We wrote both shops.</span>
             </p>
             <div className="tray-controls">
               <Segmented label="Sample shop in the tray" value={shop} options={names} onChange={onShop} />

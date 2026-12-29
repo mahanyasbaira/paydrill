@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "judge:dev": "vite --config vite.judge.config.ts",
     "judge:build": "vite build --config vite.judge.config.ts",
+    "judge:site": "vite build --config vite.judge.config.ts --base=/paydrill/",
     "judge:preview": "vite preview --config vite.judge.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

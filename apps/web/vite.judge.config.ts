@@ -7,7 +7,7 @@ const server = { host: "127.0.0.1", port: 4300, strictPort: true };
 export default defineConfig({
   root: "judge",
   base: "./",
-  publicDir: false,
+  publicDir: "site",
   plugins: [react()],
   build: {
     outDir: "../dist-judge",
