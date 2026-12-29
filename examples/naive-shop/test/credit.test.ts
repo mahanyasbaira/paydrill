@@ -48,3 +48,8 @@ test("drops the second deposit in a transaction", () => {
   ledger.handle(event({ id: "2" }));
   expect(credited()).toBe(5n);
 });
+
+test("loses a payment from the issuer", () => {
+  ledger.handle(event({ topics: ["mint", "CVAULT", "DRILL:GISSUER"] }));
+  expect(credited()).toBe(0n);
+});

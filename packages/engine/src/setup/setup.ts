@@ -6,7 +6,8 @@ import { allExist, connectToTestnet, TESTNET_RPC_URL, withRetry } from "../netwo
 import { Wallet } from "../wallet.ts";
 
 const ASSET_CODE = "DRILL";
-const PAYER_COUNT = 12; // one per scenario
+/** One per scenario. More than 16 would pass the limit of 20 signatures in the setup transaction. */
+const PAYER_COUNT = 15;
 const PAYER_XLM = "200";
 const PAYER_TOKENS = "1000000";
 const SAMPLE_SHOPS = ["CAREFUL", "NAIVE"] as const;

@@ -4,6 +4,7 @@ import { failedTransaction } from "./failed-transaction.ts";
 import { gAddressWithMemo, mAddress, oneStroop, wAddress } from "./genuine-payments.ts";
 import { largeId } from "./large-id.ts";
 import { identicalPayments, twoCustomersOneTransaction } from "./multiple-deposits.ts";
+import { contractCallToMemoAddress, issuerPayment, pathPayment } from "./other-routes.ts";
 import type { Scenario } from "./scenario.ts";
 import { noId, unknownId } from "./unassigned-deposits.ts";
 
@@ -21,6 +22,9 @@ export const SCENARIOS: readonly Scenario[] = [
   failedTransaction,
   identicalPayments,
   oneStroop,
+  contractCallToMemoAddress,
+  pathPayment,
+  issuerPayment,
 ];
 
 export const describeScenario = ({ id, title, why }: Scenario): ScenarioInfo => ({ id, title, why });

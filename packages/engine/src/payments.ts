@@ -23,6 +23,9 @@ export interface Payment {
   amount: bigint;
 }
 
+/** A deposit address on a classic account. */
+export type ClassicAddress = Extract<DepositAddress, { kind: "m" | "g" }>;
+
 /** Every way a scenario can send money. Each resolves once the ledger has it. */
 export interface Payments {
   pay(to: DepositAddress, amount: bigint): Promise<string>;
@@ -30,6 +33,15 @@ export interface Payments {
   payTogether(payments: Payment[]): Promise<string>;
   /** To a plain contract address, with no id. */
   payContract(contractId: string, amount: bigint): Promise<string>;
+  /**
+   * By calling the asset contract, even for a classic account. This is how contract
+   * wallets pay. Contract calls carry no memo, so the id travels in the address.
+   */
+  payByContractCall(to: DepositAddress, amount: bigint): Promise<string>;
+  /** With a path payment operation, to a classic account. */
+  payByPath(to: ClassicAddress, amount: bigint): Promise<string>;
+  /** Straight from the asset's issuer, which the ledger reports as a mint. */
+  payFromIssuer(to: DepositAddress, amount: bigint): Promise<string>;
   /** A forged transfer event from the lookalike-token contract. No money moves. */
   forge(to: DepositAddress, amount: bigint): Promise<string>;
   /** Real money, right asset code, wrong issuer. */
@@ -53,6 +65,7 @@ export function withId(to: DepositAddress, id: bigint): DepositAddress {
 export class TestnetPayments implements Payments {
   constructor(
     private readonly wallet: Wallet,
+    private readonly issuer: Wallet,
     private readonly config: EngineConfig,
   ) {}
 
@@ -83,6 +96,31 @@ export class TestnetPayments implements Payments {
     return this.wallet.submit([this.sacTransfer(this.config.asset, destination, amount)], {
       contractCall: true,
     });
+  }
+
+  payByContractCall(to: DepositAddress, amount: bigint): Promise<string> {
+    return this.wallet.submit([this.sacTransfer(this.config.asset, muxedScVal(to), amount)], {
+      contractCall: true,
+    });
+  }
+
+  payByPath(to: ClassicAddress, amount: bigint): Promise<string> {
+    const { asset } = this.config;
+    // No conversion: the point is the operation type, not the exchange rate.
+    const operation = Operation.pathPaymentStrictReceive({
+      sendAsset: asset,
+      sendMax: stroopsToDecimal(amount),
+      destination: to.address,
+      destAsset: asset,
+      destAmount: stroopsToDecimal(amount),
+      path: [],
+    });
+    return this.wallet.submit([operation], memoFor(to));
+  }
+
+  payFromIssuer(to: DepositAddress, amount: bigint): Promise<string> {
+    const { operation, options } = this.transfer(to, amount, this.config.asset, this.issuer);
+    return this.issuer.submit([operation], options);
   }
 
   forge(to: DepositAddress, amount: bigint): Promise<string> {
@@ -118,10 +156,11 @@ export class TestnetPayments implements Payments {
     to: DepositAddress,
     amount: bigint,
     asset: Asset,
+    from: Wallet = this.wallet,
   ): { operation: ReturnType<typeof Operation.payment>; options: SubmitOptions } {
     if (to.kind === "w") {
       return {
-        operation: this.sacTransfer(asset, muxedScVal(to), amount),
+        operation: this.sacTransfer(asset, muxedScVal(to), amount, from),
         options: { contractCall: true },
       };
     }
@@ -131,12 +170,12 @@ export class TestnetPayments implements Payments {
         asset,
         amount: stroopsToDecimal(amount),
       }),
-      options: to.kind === "g" ? { memo: Memo.id(to.id.toString()) } : {},
+      options: memoFor(to),
     };
   }
 
-  private sacTransfer(asset: Asset, to: xdr.ScVal, amount: bigint) {
-    return new Contract(sacId(asset)).call("transfer", this.from(), to, i128(amount));
+  private sacTransfer(asset: Asset, to: xdr.ScVal, amount: bigint, from: Wallet = this.wallet) {
+    return new Contract(sacId(asset)).call("transfer", this.from(from), to, i128(amount));
   }
 
   private unaffordablePayment() {
@@ -147,8 +186,8 @@ export class TestnetPayments implements Payments {
     });
   }
 
-  private from(): xdr.ScVal {
-    return Address.fromString(this.wallet.address).toScVal();
+  private from(wallet: Wallet = this.wallet): xdr.ScVal {
+    return Address.fromString(wallet.address).toScVal();
   }
 }
 
@@ -176,6 +215,9 @@ function muxedScVal(to: DepositAddress): xdr.ScVal {
 function muxedAccountAddress(account: string, id: bigint): string {
   return encodeMuxedAccountToAddress(encodeMuxedAccount(account, id.toString()));
 }
+
+const memoFor = (to: DepositAddress): SubmitOptions =>
+  to.kind === "g" ? { memo: Memo.id(to.id.toString()) } : {};
 
 const sacId = (asset: Asset) => asset.contractId(Networks.TESTNET);
 const i128 = (amount: bigint) => nativeToScVal(amount, { type: "i128" });

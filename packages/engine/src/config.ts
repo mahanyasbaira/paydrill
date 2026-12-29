@@ -21,6 +21,8 @@ export interface EngineConfig {
   asset: Asset;
   /** Same code, different issuer. */
   wrongIssuerAsset: Asset;
+  /** Issues `asset`, so its payments reach the target as a mint. */
+  issuer: Keypair;
   /** One account per scenario, so scenarios can run at the same time. */
   payers: Keypair[];
   batchPayerId: string;
@@ -53,6 +55,7 @@ export function loadConfig(env: NodeJS.Dict<string> = readEnv()): EngineConfig {
     rpcUrl: env.PAYDRILL_RPC_URL ?? TESTNET_RPC_URL,
     asset: new Asset(code, required("PAYDRILL_ASSET_ISSUER")),
     wrongIssuerAsset: new Asset(code, required("PAYDRILL_WRONG_ISSUER")),
+    issuer: Keypair.fromSecret(required("PAYDRILL_ISSUER_SECRET")),
     payers: required("PAYDRILL_PAYER_SECRETS")
       .split(",")
       .map((secret) => Keypair.fromSecret(secret)),
