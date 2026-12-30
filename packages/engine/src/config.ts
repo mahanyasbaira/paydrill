@@ -3,12 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { Asset, Keypair, Networks } from "@stellar/stellar-sdk";
+import deployments from "../../../contracts/deployments.testnet.json" with { type: "json" };
 import { assertTestnet, TESTNET_RPC_URL } from "./network.ts";
 
 export const ENV_PATH = fileURLToPath(new URL("../../../.env", import.meta.url));
-const DEPLOYMENTS_PATH = fileURLToPath(
-  new URL("../../../contracts/deployments.testnet.json", import.meta.url),
-);
 
 const RECOVERY = 'Run "pnpm setup:testnet --force" to create new testnet accounts.';
 
@@ -33,7 +31,6 @@ export interface EngineConfig {
 }
 
 export function readDeployments(): Deployments {
-  const deployments = JSON.parse(readFileSync(DEPLOYMENTS_PATH, "utf8")) as Deployments;
   assertTestnet(deployments.networkPassphrase);
   return deployments;
 }
@@ -61,7 +58,7 @@ export function loadConfig(env: NodeJS.Dict<string> = readEnv()): EngineConfig {
   };
 
   assertTestnet(env.PAYDRILL_NETWORK_PASSPHRASE ?? Networks.TESTNET);
-  const deployments = readDeployments();
+  const { contracts } = readDeployments();
   const code = required("PAYDRILL_ASSET_CODE");
   const asset = new Asset(code, required("PAYDRILL_ASSET_ISSUER"));
   const issuer = keypair("PAYDRILL_ISSUER_SECRET", required("PAYDRILL_ISSUER_SECRET"));
@@ -85,8 +82,8 @@ export function loadConfig(env: NodeJS.Dict<string> = readEnv()): EngineConfig {
     payers: required("PAYDRILL_PAYER_SECRETS")
       .split(",")
       .map((secret) => keypair("PAYDRILL_PAYER_SECRETS", secret)),
-    batchPayerId: deployments.contracts["batch-payer"].contractId,
-    lookalikeTokenId: deployments.contracts["lookalike-token"].contractId,
+    batchPayerId: contracts["batch-payer"].contractId,
+    lookalikeTokenId: contracts["lookalike-token"].contractId,
   };
 }
 

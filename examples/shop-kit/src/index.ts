@@ -6,5 +6,6 @@
 export { loadShopConfig, loadVaultAdmin, type ShopConfig } from "./config.ts";
 export { CustomerList, type Customer } from "./customers.ts";
 export { serveDrillProtocol } from "./http.ts";
+export { openShop, type OpenShop } from "./open-shop.ts";
 export { vaultPayOut } from "./withdrawals.ts";
 export { transferTopics, watchEvents, type TransferEvent } from "./events.ts";

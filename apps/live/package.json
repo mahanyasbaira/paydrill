@@ -1,0 +1,25 @@
+{
+  "name": "@paydrill/live",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "setup": "tsx src/setup.ts",
+    "start": "node --env-file=../../.env.live --import tsx src/local.ts",
+    "build": "node build.mjs",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@paydrill/careful-shop": "workspace:*",
+    "@paydrill/engine": "workspace:*",
+    "@paydrill/naive-shop": "workspace:*",
+    "@paydrill/shared": "workspace:*",
+    "@stellar/stellar-sdk": "17.4.0",
+    "@vercel/functions": "4.0.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

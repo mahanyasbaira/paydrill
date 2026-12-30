@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { Address, Asset, Keypair, Networks, Operation, type rpc } from "@stellar/stellar-sdk";
 import { ENV_PATH, loadConfig, readDeployments, readEnv, type EngineConfig } from "../config.ts";
 import { allExist, connectToTestnet, messageOf, TESTNET_RPC_URL, withRetry } from "../network.ts";
@@ -55,8 +56,8 @@ function isKeyFor(secret: string, account: string): boolean {
   }
 }
 
-/** Creates and funds throwaway testnet accounts and a test asset, then saves them in .env. */
-export async function setUp(log: (message: string) => void): Promise<void> {
+/** Creates and funds throwaway testnet accounts and a test asset, then saves them in .env or another file. */
+export async function setUp(log: (message: string) => void, path = ENV_PATH): Promise<void> {
   const deployments = readDeployments();
   const server = await connectToTestnet(process.env.PAYDRILL_RPC_URL ?? TESTNET_RPC_URL);
   const contracts = Object.values(deployments.contracts).map(({ contractId }) => contractId);
@@ -117,7 +118,7 @@ export async function setUp(log: (message: string) => void): Promise<void> {
     deployAssetContract(new Wallet(server, wrongIssuer), wrongIssuerAsset),
   ]);
 
-  saveEnv({
+  saveEnv(path, {
     PAYDRILL_NETWORK_PASSPHRASE: Networks.TESTNET,
     PAYDRILL_ASSET_CODE: ASSET_CODE,
     PAYDRILL_ASSET_ISSUER: issuer.publicKey(),
@@ -133,7 +134,7 @@ export async function setUp(log: (message: string) => void): Promise<void> {
       ]),
     ),
   });
-  log("Saved the testnet keys in .env (ignored by git)");
+  log(`Saved the testnet keys in ${basename(path)} (ignored by git)`);
 }
 
 async function deployVault(server: rpc.Server, admin: Keypair, wasmHash: Buffer): Promise<string> {
@@ -153,14 +154,14 @@ async function deployVault(server: rpc.Server, admin: Keypair, wasmHash: Buffer)
 }
 
 /** Replaces our own settings and keeps any other lines already in the file. */
-function saveEnv(values: Record<string, string>): void {
-  const kept = existsSync(ENV_PATH)
-    ? readFileSync(ENV_PATH, "utf8")
+export function saveEnv(path: string, values: Record<string, string>): void {
+  const kept = existsSync(path)
+    ? readFileSync(path, "utf8")
         .split("\n")
         .filter((line) => line.trim() && !(line.split("=")[0]!.trim() in values))
     : [];
   const ours = Object.entries(values).map(([name, value]) => `${name}="${value}"`);
-  const temporary = `${ENV_PATH}.tmp`;
+  const temporary = `${path}.tmp`;
   writeFileSync(temporary, [...kept, ...ours, ""].join("\n"), { mode: 0o600 });
-  renameSync(temporary, ENV_PATH);
+  renameSync(temporary, path);
 }

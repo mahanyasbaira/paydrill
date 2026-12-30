@@ -14,11 +14,14 @@ import { muxLedger, naiveShop, recordings, type Recording } from "./recordings.t
 import { well } from "./film-files.ts";
 import { Addresses } from "./addresses.tsx";
 import { Heist } from "./heist.tsx";
+import { LiveDrill } from "./live-drill.tsx";
 import { SoundButton } from "./sound/sound-button.tsx";
 import { Tray } from "./tray.tsx";
 
 /** Set when building, once the repository is public. Until then a link would only show visitors a 404. */
 const REPOSITORY: string | undefined = import.meta.env.VITE_REPOSITORY;
+/** Where the hosted drill is, set when building. Without it the page is only the recorded report. */
+const LIVE_URL: string | undefined = import.meta.env.VITE_LIVE_URL;
 const LEAD = "issuer-payment";
 const names = recordings.map(({ name }) => name);
 
@@ -46,6 +49,11 @@ export function JudgePage() {
   return (
     <>
       <TopBar home={<span className="wordmark">Paydrill</span>}>
+        {LIVE_URL && (
+          <a className="button button-text" href="#live">
+            Run a drill
+          </a>
+        )}
         <SoundButton />
         {REPOSITORY && (
           <a className="button button-text" href={REPOSITORY}>
@@ -57,6 +65,7 @@ export function JudgePage() {
       <Tray shop={shop} onShop={setShop} onOpen={open} />
 
       <main className="page">
+        {LIVE_URL && <LiveDrill url={LIVE_URL} />}
         <section id="cases" aria-labelledby="cases-heading">
           <header className="section-header">
             <h2 id="cases-heading">{recording.report.results.length} ways to get a deposit wrong</h2>
@@ -246,9 +255,9 @@ function Reading({ recording: { report } }: { recording: Recording }) {
           {asset ? `Test asset: ${asset}. ` : "This report doesn't name its test asset. "}
           {engineCommit ? `Engine commit: ${engineCommit}.` : "It doesn't record the engine commit either."}
         </p>
-        <h3>Run it live</h3>
+        <h3>Run it on your own system</h3>
         <p>
-          The live drill is a separate app that runs on your own computer.{" "}
+          Paydrill drills your own test system from your own computer.{" "}
           {REPOSITORY ? (
             <>
               Clone the <a href={REPOSITORY}>source</a>, then run <code>pnpm install</code> and <code>pnpm demo</code>.

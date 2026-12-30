@@ -210,6 +210,7 @@ flowchart LR
 | Folder | What it is |
 |---|---|
 | `apps/web` | The live web app, and the recorded report in `judge/` |
+| `apps/live` | The same engine and sample shops as one hosted function, so the report page can start a drill |
 | `packages/engine`, `packages/cli` | Sends the payments, decides the verdicts, serves the API and the command line tool |
 | `packages/shared` | Types used by both sides |
 | `contracts` | Soroban contracts: batch payer, lookalike token, deposit vault |

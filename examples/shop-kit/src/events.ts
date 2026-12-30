@@ -24,6 +24,7 @@ export function transferTopics(name: "transfer" | "mint", to: string): string[] 
 /**
  * Follows new events, oldest first. RPC reports classic payments and contract
  * transfers the same way, and leaves out events from failed transactions.
+ * Returns a function that stops following them.
  */
 export async function watchEvents(
   rpcUrl: string,
@@ -31,8 +32,9 @@ export async function watchEvents(
   onEvent: (event: TransferEvent) => void,
   /** Told in one sentence what went wrong. Watching goes on either way. */
   onProblem: (problem: string) => void,
-): Promise<void> {
+): Promise<() => void> {
   const server = new rpc.Server(rpcUrl);
+  let isStopped = false;
   let position: { startLedger: number } | { cursor: string } = {
     startLedger: await latestLedger(server, onProblem),
   };
@@ -53,6 +55,7 @@ export async function watchEvents(
   };
 
   const poll = async () => {
+    if (isStopped) return;
     let more = false;
     try {
       const page = await server.getEvents({
@@ -69,6 +72,9 @@ export async function watchEvents(
     setTimeout(poll, more ? 0 : POLL_MS);
   };
   void poll();
+  return () => {
+    isStopped = true;
+  };
 }
 
 /** The public RPC drops the odd request, and one of those must not stop a shop from starting. */
