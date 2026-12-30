@@ -28,7 +28,8 @@ function printVerdict({ id, title, verdict }: ScenarioResult): void {
 
 export function printProgress(event: DrillEvent): void {
   if (event.type === "run-started") {
-    printError(`Running ${event.scenarios.length} scenarios with real testnet payments...`);
+    const { length } = event.scenarios;
+    printError(`Running ${length} ${length === 1 ? "scenario" : "scenarios"} with real testnet payments...`);
   } else if (event.type === "scenario-finished") {
     printVerdict(event.result);
   }

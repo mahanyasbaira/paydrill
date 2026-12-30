@@ -6,6 +6,7 @@ import {
   openTestnetLedger,
   readEngineCommit,
   runDrill,
+  SCENARIOS,
 } from "@paydrill/engine";
 import { readArgs, USAGE, type Args } from "./args.ts";
 import { print, printError, printProgress, printReport } from "./output.ts";
@@ -35,6 +36,7 @@ async function main(): Promise<number> {
       lanes: await openTestnetLanes(config),
       ledger: await openTestnetLedger(config),
       asset: config.asset,
+      scenarios: SCENARIOS.filter(({ id }) => args.cases?.includes(id) ?? true),
       amountSeed: args.amountSeed,
       timing: {
         ...DEFAULT_TIMING,

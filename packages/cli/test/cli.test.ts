@@ -65,6 +65,19 @@ test("reads arguments, with or without pnpm's separator", () => {
   expect(() => readArgs(["--nope"])).toThrow();
 });
 
+test("runs only the cases asked for, and refuses one that doesn't exist", () => {
+  const read = (...args: string[]) => readArgs(["--target", "http://a", ...args]).cases;
+  expect(read()).toBeUndefined();
+  expect(read("--case", "heist", "--case", "one-stroop")).toEqual(["heist", "one-stroop"]);
+  expect(() => read("--case", "hiest")).toThrow('There is no case called "hiest"');
+});
+
+test("a run of some cases can't be mistaken for a full one", () => {
+  const text = formatReport(reportWith("fail"), (_, label) => label);
+  expect(text).toContain("Run only this case: --case fail");
+  expect(text).toContain("0 passed, 1 failed. 15 other cases were not run");
+});
+
 test("a late pass still exits with 0, and the summary counts it", () => {
   const report = reportWith("pass", "skipped");
   report.results[0]!.timing = { paidAt: "", firstSeenAt: "", readAt: "", isLastRead: true, isLate: true };
