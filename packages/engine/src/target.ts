@@ -112,11 +112,10 @@ export class TargetClient {
       WITHDRAWAL_TIMEOUT_MS,
     );
     if (status === 409) {
-      const { error } = asRecord(body, "refusal");
-      const reason = typeof error === "string" ? plain(error.slice(0, MAX_REASON_LENGTH)) : "";
-      return { outcome: "refused", reason: reason || "no reason given" };
+      asRecord(body, "refusal");
+      return { outcome: "refused", reason: errorIn(body) || "no reason given" };
     }
-    if (status !== 200) throw new TargetError(`POST ${path} returned HTTP ${status}`);
+    if (status !== 200) throw new TargetError(describeFailure(`POST ${path}`, status, body));
     const { txHash } = asRecord(body, "withdrawal response");
     if (typeof txHash !== "string" || !/^[0-9a-f]{64}$/.test(txHash)) {
       throw new TargetError(`"txHash" is not a transaction hash: ${JSON.stringify(txHash)}`);
@@ -127,7 +126,7 @@ export class TargetClient {
   private async request(path: string, init?: RequestInit): Promise<unknown> {
     const { status, body } = await this.send(path, init);
     if (status < 200 || status > 299) {
-      throw new TargetError(`${init?.method ?? "GET"} ${path} returned HTTP ${status}`);
+      throw new TargetError(describeFailure(`${init?.method ?? "GET"} ${path}`, status, body));
     }
     return body;
   }
@@ -164,6 +163,17 @@ export class TargetClient {
       );
     }
   }
+}
+
+/** The target's own words for what went wrong, or nothing if it gave none. */
+function errorIn(body: unknown): string {
+  const error = (body as { error?: unknown } | null)?.error;
+  return typeof error === "string" ? plain(error.slice(0, MAX_REASON_LENGTH)) : "";
+}
+
+function describeFailure(label: string, status: number, body: unknown): string {
+  const reason = errorIn(body);
+  return `${label} returned HTTP ${status}${reason && `. The target said: ${reason}`}`;
 }
 
 async function readLimited(response: Response): Promise<string> {

@@ -61,3 +61,13 @@ test("only accepts http URLs without credentials", () => {
   expect(() => new TargetClient("file:///etc/passwd")).toThrow("http");
   expect(() => new TargetClient("http://user:secret@example.com")).toThrow("credentials");
 });
+
+test("repeats what the target said went wrong, shortened and without control characters", async () => {
+  const answers = [JSON.stringify({ error: "db\u001b[31m down" }), JSON.stringify({ error: "x".repeat(500) }), "<h1>Oops</h1>", "null"];
+  const client = await clientFor((_request, response) => response.writeHead(500).end(answers.shift()));
+  const next = () => client.createCustomer("a").catch((error: Error) => error.message);
+  expect(await next()).toBe("POST /drill/customers returned HTTP 500. The target said: db [31m down");
+  expect(await next()).toHaveLength("POST /drill/customers returned HTTP 500. The target said: ".length + 200);
+  expect(await next()).toBe("POST /drill/customers returned HTTP 500");
+  expect(await next()).toBe("POST /drill/customers returned HTTP 500");
+});
