@@ -1,5 +1,5 @@
 import { IconBrandGithub, IconCopy, IconDownload } from "@tabler/icons-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Toaster } from "sonner";
 import { CaseInspector } from "../src/components/case-inspector.tsx";
@@ -37,6 +37,11 @@ export function JudgePage() {
   const recording = recordings.find(({ name }) => name === shop)!;
   const cases = casesIn(recording);
   const selected = cases.find(({ info }) => info.id === picked) ?? defaultCase(cases)!;
+
+  // The browser looks for the link's section before React has drawn it.
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, []);
 
   const open = (id: string) => {
     // Rendered now, so the heading that takes the focus is the new one.

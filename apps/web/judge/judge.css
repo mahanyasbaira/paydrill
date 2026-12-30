@@ -632,13 +632,20 @@
 
 .columns {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px 64px;
 }
 
 .prose {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   min-width: 0;
+}
+
+/* An asset's name is one long word. */
+.prose p {
+  overflow-wrap: anywhere;
 }
 
 .prose h3 {
