@@ -56,6 +56,38 @@ pnpm -s drill --target http://127.0.0.1:4202 --json > report.json
 
 It exits with 0 when every case that ran passed, 1 when something didn't match, couldn't be checked or nothing passed, and 2 when the drill couldn't start. That makes it usable in CI. Add `--amount-seed TEXT` to pay the same amounts on every run, so you can compare two versions. If your system credits in slow batches, raise the 45 seconds with `--credit-deadline SECONDS`. The right amount that comes late still passes, and the summary counts it, such as "16 passed (1 late)".
 
+While you fix one mistake, run only that case. `pnpm drill --help` lists their names, and the report says how many cases it left out:
+
+```sh
+pnpm drill --target http://127.0.0.1:4202 --case heist
+```
+
+### Before every release
+
+This GitHub Actions job fails when a customer isn't credited correctly. Replace `./start-test-copy.sh` with whatever starts your testnet copy and its two drill endpoints, described [below](#test-your-own-system). It creates a new test asset each time, so your copy has to read the asset from its settings.
+
+```yaml
+jobs:
+  paydrill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: mahanyasbaira/paydrill, path: paydrill }
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile && pnpm setup:testnet
+        working-directory: paydrill
+      - name: Tell your copy which test asset to accept
+        run: grep -E '^(PAYDRILL_ASSET_CODE|PAYDRILL_ASSET_ISSUER)=' paydrill/.env | tr -d '"' >> "$GITHUB_ENV"
+      - run: ./start-test-copy.sh &
+      - run: curl --silent --output /dev/null --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:4500
+      - run: pnpm drill --target http://127.0.0.1:4500
+        working-directory: paydrill
+```
+
 ### Settings
 
 `pnpm demo` runs `pnpm setup:testnet`, which writes these to `.env`. Git ignores that file, and the keys in it are for testnet only. Use `pnpm setup:testnet --force` to start over.

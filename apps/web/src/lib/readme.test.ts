@@ -74,4 +74,5 @@ test("the README's command turns the saved asset into its contract ID", () => {
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
-});
+  // It starts a second Node, which takes longer than the usual 5 s on a busy computer.
+}, 30_000);

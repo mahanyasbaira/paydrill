@@ -1,3 +1,4 @@
+import { SCENARIOS } from "@paydrill/engine";
 import type { DrillReport, ScenarioResult, Verdict } from "@paydrill/shared";
 
 export const EXPLORER_TX = "https://stellar.expert/explorer/testnet/tx/";
@@ -39,7 +40,9 @@ function formatResult(result: ScenarioResult, paint: Paint): string {
     `${paint(result.verdict, LABELS[result.verdict].padEnd(5))} ${result.title} (${seconds} s)`,
     `      ${result.detail}`,
   ];
-  if (result.verdict === "fail") lines.push(`      Why it matters: ${result.why}`);
+  if (result.verdict === "fail") {
+    lines.push(`      Why it matters: ${result.why}`, `      Run only this case: --case ${result.id}`);
+  }
   lines.push(...result.txHashes.map((hash) => `      ${EXPLORER_TX}${hash}`));
   return lines.join("\n");
 }
@@ -50,7 +53,8 @@ function summary({ results }: DrillReport): string {
   const parts = [`${count("pass")} passed${late ? ` (${late} late)` : ""}`, `${count("fail")} failed`];
   if (count("error")) parts.push(`${count("error")} could not be proved`);
   if (count("skipped")) parts.push(`${count("skipped")} skipped`);
-  return parts.join(", ");
+  const notRun = SCENARIOS.length - results.length;
+  return parts.join(", ") + (notRun > 0 ? `. ${notRun} other cases were not run` : "");
 }
 
 /** Skipped scenarios are fine, but a report where nothing passed proves nothing. */
