@@ -4,7 +4,7 @@
 
 Paydrill is a release check for teams adding Stellar deposit addresses. You point it at a test copy of your deposit system. It sends real testnet payments, including forged ones, and checks who got credited.
 
-**See it now:** [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill) shows a recorded testnet run. There's nothing to install.
+**See it now:** [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill) shows a recorded testnet run, and lets you [run a new one](https://mahanyas.dev/paydrill#live) against either sample shop in about 80 seconds. There's nothing to install.
 
 **Watch it:** [the 96 second film](docs/film/paydrill-film.mp4) shows what goes wrong and how Paydrill catches it. [What in it is real and what is drawn](docs/film/README.md).
 
@@ -43,7 +43,7 @@ pnpm --filter @paydrill/web judge:build
 pnpm --filter @paydrill/web judge:preview
 ```
 
-Open http://127.0.0.1:4300. It's a static page made from the reports in [`docs/evidence`](docs/evidence), and `apps/web/dist-judge` can be hosted anywhere. The same page is live at [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill).
+Open http://127.0.0.1:4300. It's a static page made from the reports in [`docs/evidence`](docs/evidence), and `apps/web/dist-judge` can be hosted anywhere. The same page is live at [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill), where [one hosted function](apps/live/README.md) also runs new drills, one visitor at a time.
 
 ### From the command line
 
