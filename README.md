@@ -6,8 +6,6 @@ Paydrill is a release check for teams adding Stellar deposit addresses. You poin
 
 **See it now:** [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill) shows a recorded testnet run, and lets you [run a new one](https://mahanyas.dev/paydrill#live) against either sample shop in about 80 seconds. There's nothing to install.
 
-**Watch it:** [the 96 second film](docs/film/paydrill-film.mp4) shows what goes wrong and how Paydrill catches it. [What in it is real and what is drawn](docs/film/README.md).
-
 ![The report page: a tray with one well per case, and two of them empty](docs/screenshots/recorded-report.png)
 
 Two things it caught in Naive Shop, a sample we wrote with mistakes left in on purpose:
