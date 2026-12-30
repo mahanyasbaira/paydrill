@@ -165,13 +165,22 @@ async function lookUp(hashes) {
   return found;
 }
 
-export const FILES = { "Careful Shop": "careful-shop-matched.json", "Naive Shop": "naive-shop-matched.json", MuxLedger: "muxledger-8cda63f.json" };
+export const FILES = {
+  "Careful Shop": "careful-shop-matched.json",
+  "Naive Shop": "naive-shop-matched.json",
+  MuxLedger: "muxledger-8cda63f.json",
+  "Careful Shop, last read": "careful-shop-last-read.json",
+  "Naive Shop, last read": "naive-shop-last-read.json",
+};
 export const readEvidence = (file) => JSON.parse(readFileSync(new URL(`evidence/${file}`, import.meta.url), "utf8"));
 
 async function main() {
   const reports = Object.entries(FILES).map(([name, file]) => [name, readEvidence(file)]);
   const checks = reports.map(([name, report]) => checkReport(name, report));
-  checks.push({ problems: checkPair(reports[0][1], reports[1][1]), gaps: [] });
+  const byName = Object.fromEntries(reports);
+  for (const run of ["", ", last read"]) {
+    checks.push({ problems: checkPair(byName[`Careful Shop${run}`], byName[`Naive Shop${run}`]), gaps: [] });
+  }
   if (process.argv.includes("--ledger")) {
     const hashes = reports.flatMap(([, { results }]) => results.flatMap(({ txHashes }) => txHashes));
     const ledger = await lookUp(hashes);

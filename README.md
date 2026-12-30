@@ -4,7 +4,7 @@
 
 Paydrill is a release check for teams adding Stellar deposit addresses. You point it at a test copy of your deposit system. It sends real testnet payments, including forged ones, and checks who got credited.
 
-**See it now:** [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill) shows a recorded testnet run. There's nothing to install.
+**See it now:** [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill) shows a recorded testnet run, and lets you [run a new one](https://mahanyas.dev/paydrill#live) against either sample shop in about 80 seconds. There's nothing to install.
 
 **Watch it:** [the 96 second film](docs/film/paydrill-film.mp4) shows what goes wrong and how Paydrill catches it. [What in it is real and what is drawn](docs/film/README.md).
 
@@ -43,7 +43,7 @@ pnpm --filter @paydrill/web judge:build
 pnpm --filter @paydrill/web judge:preview
 ```
 
-Open http://127.0.0.1:4300. It's a static page made from the reports in [`docs/evidence`](docs/evidence), and `apps/web/dist-judge` can be hosted anywhere. The same page is live at [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill).
+Open http://127.0.0.1:4300. It's a static page made from the reports in [`docs/evidence`](docs/evidence), and `apps/web/dist-judge` can be hosted anywhere. The same page is live at [mahanyas.dev/paydrill](https://mahanyas.dev/paydrill), where [one hosted function](apps/live/README.md) also runs new drills, one visitor at a time.
 
 ### From the command line
 
@@ -197,7 +197,7 @@ Setup also deploys a new `deposit-vault` for each sample shop, so those IDs chan
 6. If that last read fails, a pass or a missing credit becomes unavailable. A customer with too much stays a mismatch.
 7. In the heist, the vault's balance on the ledger decides, not the shop's answer.
 
-The recorded runs above were made before steps 4 and 6 worked this way. Most of their cases were decided at step 3, so they can't rule out a second credit that came later.
+The recorded runs above were made before steps 4 and 6 worked this way. Most of their cases were decided at step 3, so they can't rule out a second credit that came later. We drilled both shops again later that day with the last read in place, and every verdict was the same: [Careful Shop](docs/evidence/careful-shop-last-read.json) 16 passed, [Naive Shop](docs/evidence/naive-shop-last-read.json) 10 passed and the same 6 mismatches.
 
 A transaction link proves what happened on Stellar. The credited amount is what your system says about itself, and Paydrill doesn't read your database.
 

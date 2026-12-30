@@ -33,7 +33,9 @@ test("refuses an issuer key for another account, without showing the key", () =>
 });
 
 test.each(["PAYDRILL_ISSUER_SECRET", "PAYDRILL_PAYER_SECRETS"])("a broken %s is never repeated", (name) => {
-  const broken = `${issuer.secret().slice(0, -2)}AA`;
+  // Always a different last character, or a key that already ended this way would still be valid.
+  const secret = issuer.secret();
+  const broken = secret.slice(0, -1) + (secret.endsWith("A") ? "B" : "A");
   const message = failure({ [name]: broken });
   expect(message).toContain(name);
   expect(message).not.toContain(broken);
