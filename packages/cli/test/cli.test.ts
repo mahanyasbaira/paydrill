@@ -64,3 +64,18 @@ test("reads arguments, with or without pnpm's separator", () => {
   expect(() => readArgs([])).toThrow("--target is required");
   expect(() => readArgs(["--nope"])).toThrow();
 });
+
+test("a late pass still exits with 0, and the summary counts it", () => {
+  const report = reportWith("pass", "skipped");
+  report.results[0]!.timing = { paidAt: "", firstSeenAt: "", readAt: "", isLastRead: true, isLate: true };
+  expect(exitCodeFor(report)).toBe(0);
+  expect(formatReport(report, (_, label) => label)).toContain("1 passed (1 late), 0 failed");
+});
+
+test("reads a credit deadline in whole seconds, and refuses anything else", () => {
+  const read = (seconds: string) => readArgs(["--target", "http://a", `--credit-deadline=${seconds}`]).creditDeadlineMs;
+  expect(read("300")).toBe(300_000);
+  for (const bad of ["0", "-5", "1.5", "soon", "", "99999"]) {
+    expect(() => read(bad)).toThrow("--credit-deadline must be a whole number");
+  }
+});

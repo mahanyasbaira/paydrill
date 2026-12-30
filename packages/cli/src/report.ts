@@ -46,7 +46,8 @@ function formatResult(result: ScenarioResult, paint: Paint): string {
 
 function summary({ results }: DrillReport): string {
   const count = (verdict: Verdict) => results.filter((result) => result.verdict === verdict).length;
-  const parts = [`${count("pass")} passed`, `${count("fail")} failed`];
+  const late = results.filter(({ verdict, timing }) => verdict === "pass" && timing?.isLate).length;
+  const parts = [`${count("pass")} passed${late ? ` (${late} late)` : ""}`, `${count("fail")} failed`];
   if (count("error")) parts.push(`${count("error")} could not be proved`);
   if (count("skipped")) parts.push(`${count("skipped")} skipped`);
   return parts.join(", ");

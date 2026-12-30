@@ -8,7 +8,7 @@ import { StatusIcon } from "../src/components/status.tsx";
 import { TopBar } from "../src/components/top-bar.tsx";
 import { defaultCase, type Case } from "../src/lib/cases.ts";
 import { copy } from "../src/lib/copy.ts";
-import { assetCode, describeTiming, formatRunTime } from "../src/lib/report.ts";
+import { assetCode, describeLastRead, describeTiming, formatRunTime } from "../src/lib/report.ts";
 import { countVerdicts, summarizeVerdicts, type ScenarioStatus } from "../src/lib/run-state.ts";
 import { muxLedger, naiveShop, recordings, type Recording } from "./recordings.ts";
 import { well } from "./film-files.ts";
@@ -236,7 +236,7 @@ function Reading({ recording: { report } }: { recording: Recording }) {
           ))}
         </ul>
         <p>
-          {describeTiming(report)} A credit that changes after that isn't in this report, so a pass can't rule out a late second credit.
+          {describeTiming(report)} {describeLastRead(report)}
         </p>
         <p>
           A transaction link proves what happened on Stellar. The credited amount is what the shop says about itself, because Paydrill can't

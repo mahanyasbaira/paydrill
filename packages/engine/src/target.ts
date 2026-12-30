@@ -37,7 +37,14 @@ export type WithdrawalAnswer =
   | { outcome: "paid"; txHash: string }
   | { outcome: "refused"; reason: string };
 
-export class TargetError extends Error {}
+/** What a target says ends up in a terminal and a page, so it may not carry control or invisible characters. */
+const plain = (text: string) => text.replace(/[\p{Cc}\p{Cf}]+/gu, " ").trim();
+
+export class TargetError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(plain(message), options);
+  }
+}
 
 export function parseTargetUrl(input: string): URL {
   let url: URL;
@@ -106,8 +113,8 @@ export class TargetClient {
     );
     if (status === 409) {
       const { error } = asRecord(body, "refusal");
-      const reason = typeof error === "string" && error ? error : "no reason given";
-      return { outcome: "refused", reason: reason.slice(0, MAX_REASON_LENGTH) };
+      const reason = typeof error === "string" ? plain(error.slice(0, MAX_REASON_LENGTH)) : "";
+      return { outcome: "refused", reason: reason || "no reason given" };
     }
     if (status !== 200) throw new TargetError(`POST ${path} returned HTTP ${status}`);
     const { txHash } = asRecord(body, "withdrawal response");

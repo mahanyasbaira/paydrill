@@ -2,6 +2,7 @@ import type { DrillEvent, DrillReport, Verdict } from "@paydrill/shared";
 import { afterEach, expect, test } from "vitest";
 import { runDrill } from "../src/drill.ts";
 import { sleep } from "../src/network.ts";
+import type { Ledger } from "../src/payments.ts";
 import { SCENARIOS } from "../src/scenarios/index.ts";
 import type { ScenarioContext, ScenarioOutcome } from "../src/scenarios/scenario.ts";
 import {
@@ -24,10 +25,12 @@ async function drill(
   {
     optIn,
     withdraw,
+    ledger,
     ...options
   }: {
     optIn?: boolean;
     withdraw?: Parameters<typeof startFakeTarget>[2];
+    ledger?: Partial<Ledger> | ((real: Ledger) => Partial<Ledger>);
     amountSeed?: string;
     engineCommit?: string;
   } = {},
@@ -38,7 +41,7 @@ async function drill(
   const report = await runDrill({
     targetUrl: target.url,
     lanes: [target.lane],
-    ledger: target.ledger,
+    ledger: { ...target.ledger, ...(typeof ledger === "function" ? ledger(target.ledger) : ledger) },
     asset: ASSET,
     timing: TIMING,
     ...options,
@@ -282,8 +285,9 @@ test("the heist runs after every other scenario has finished", async () => {
   const started = events.findIndex(
     (event) => event.type === "scenario-started" && event.scenarioId === "heist",
   );
-  const finished = events.slice(0, started).filter(({ type }) => type === "scenario-finished");
-  expect(finished).toHaveLength(15);
+  const isFrom = (event: DrillEvent) => event.type === "payment-sent" && event.scenarioId !== "heist";
+  expect(events.slice(0, started).filter(isFrom).length).toBeGreaterThan(15);
+  expect(events.slice(started).filter(isFrom)).toEqual([]);
 });
 
 test("a target without withdrawals skips the heist", async () => {
@@ -319,6 +323,66 @@ test("a crash while withdrawing does not hide the false credit", async () => {
   expect(heistOf(report)).toMatchObject({ verdict: "fail", withdrawal: { outcome: "unclear" } });
 });
 
+test("a forged deposit given to a customer from an earlier case fails the heist", async () => {
+  // In the heist two payments go out after everything else, and the first of them is the forgery.
+  const { report } = await drill((customers, deposit) => {
+    creditExactly(customers, deposit);
+    const isHeistForgery = !deposit.genuine && deposit.amount > 100_000_000n;
+    if (isHeistForgery) customers[1]!.credited += deposit.amount;
+  });
+  expect(withVerdict(report, "fail")).toEqual(["heist"]);
+  expect(heistOf(report).detail).toMatch(/That money belongs to nobody, but \S+ was credited/);
+});
+
+test("a payout hash that can't be looked up does not hide the empty vault", async () => {
+  const confirms = async () => {
+    throw new Error("rpc is down");
+  };
+  const { report } = await drill(creditAnything, {}, { ledger: { confirms } });
+  expect(heistOf(report)).toMatchObject({ verdict: "fail", withdrawal: { vaultAfter: "0", txHash: null } });
+});
+
+/** The heist reads the vault once before it forges anything. Every later read fails. */
+const vaultGoesDark = ({ balanceOf }: Ledger): Partial<Ledger> => {
+  let reads = 0;
+  return {
+    balanceOf: async (address) => {
+      if (reads++ > 0) throw new Error("rpc is down");
+      return balanceOf(address);
+    },
+  };
+};
+
+test("a vault that can't be read keeps the false credit, and is never a pass", async () => {
+  const careless = heistOf((await drill(creditAnything, {}, { ledger: vaultGoesDark })).report);
+  expect(careless.verdict).toBe("fail");
+  expect(BigInt(careless.credits[0]!.observed)).toBeGreaterThan(0n);
+  const careful = heistOf((await drill(creditExactly, {}, { ledger: vaultGoesDark })).report);
+  expect(careful).toMatchObject({ verdict: "error" });
+  expect(careful.detail).toContain("could not be checked (rpc is down)");
+});
+
+test("one failed look at the vault afterwards does not lose the first one", async () => {
+  let reads = 0;
+  const { report } = await drill(creditExactly, {}, {
+    ledger: ({ balanceOf }) => ({
+      balanceOf: async (address) => {
+        if (++reads > 3) throw new Error("rpc is down");
+        return balanceOf(address);
+      },
+    }),
+  });
+  expect(heistOf(report)).toMatchObject({ verdict: "pass", withdrawal: { outcome: "refused" } });
+});
+
+test("a refusal can't put control characters in the report", async () => {
+  const { report } = await drill(creditExactly, {}, {
+    withdraw: () => ({ status: 409, body: { error: "no\u001b[2J\u009b1m\u202Emoney\n" }, taken: 0n }),
+  });
+  expect(heistOf(report).withdrawal!.reason).toBe("no [2J 1m money");
+  expect(heistOf(report).detail).not.toMatch(/[\p{Cc}\p{Cf}]/u);
+});
+
 test("a memo-only target that hasn't opted in skips the contract call case", async () => {
   const memoOnly = { w: undefined, m: undefined, contract: undefined };
   const { report } = await drill(creditExactly, memoOnly, { optIn: false });
@@ -345,6 +409,8 @@ test("the report says how it was made", async () => {
     engineCommit: "abc1234",
     amountSeed: "a",
     observation: { creditDeadlineMs: 60, settleMs: 30 },
+    verdictPolicy: 2,
+    lastRead: { at: expect.any(String), customers: expect.any(Number) },
   });
   for (const { txHashes, ledgers } of report.results) {
     expect(Object.keys(ledgers!).sort()).toEqual([...new Set(txHashes)].sort());

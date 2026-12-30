@@ -5,6 +5,8 @@ export interface ScenarioProgress {
   started: boolean;
   txHashes: string[];
   result: ScenarioResult | null;
+  /** The engine will send this case again after its last read, and the verdict can change. */
+  isProvisional?: boolean;
 }
 
 export interface RunState {
@@ -48,7 +50,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         txHashes: union(scenario.txHashes, [action.txHash]),
       }));
     case "scenario-finished":
-      return { ...state, scenarios: withResult(state.scenarios, action.result) };
+      return { ...state, scenarios: withResult(state.scenarios, action.result, action.provisional) };
     case "report-loaded":
     case "run-finished":
       return withReport(state, action.report, action.type === "run-finished");
@@ -67,7 +69,7 @@ function withReport(state: RunState, report: DrillReport, confirmedFinished: boo
     targetUrl: report.targetUrl,
     startedAt: report.startedAt,
     finishedAt: report.finishedAt ?? state.finishedAt,
-    scenarios: report.results.reduce(withResult, state.scenarios),
+    scenarios: report.results.reduce((known, result) => withResult(known, result, !isFinished), state.scenarios),
   };
 }
 
@@ -80,14 +82,17 @@ function withPlannedOrder(current: ScenarioProgress[], planned: ScenarioInfo[]):
   ];
 }
 
-function withResult(scenarios: ScenarioProgress[], result: ScenarioResult): ScenarioProgress[] {
+function withResult(scenarios: ScenarioProgress[], result: ScenarioResult, isProvisional = false): ScenarioProgress[] {
   const { id, title, why } = result;
   const previous = scenarios.find((scenario) => scenario.info.id === id);
+  // A replayed early result must not undo the final one.
+  if (isProvisional && previous?.result && !previous.isProvisional) return scenarios;
   const next: ScenarioProgress = {
     info: { id, title, why },
     started: true,
     txHashes: union(previous?.txHashes ?? [], result.txHashes),
     result,
+    ...(isProvisional && { isProvisional }),
   };
   return previous
     ? scenarios.map((scenario) => (scenario === previous ? next : scenario))

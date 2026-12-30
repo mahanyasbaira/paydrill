@@ -27,7 +27,10 @@ function headline(run: RunState): string {
 
 function progress(run: RunState): string {
   const finished = run.scenarios.filter((scenario) => scenario.result).length;
-  if (run.phase !== "finished") return `${finished} of ${run.scenarios.length} scenarios finished`;
+  if (run.phase !== "finished") {
+    const canChange = run.scenarios.some(({ isProvisional }) => isProvisional);
+    return `${finished} of ${run.scenarios.length} scenarios finished${canChange ? ". Results can change until the last read of every balance" : ""}`;
+  }
   return summarizeVerdicts(countVerdicts(run.scenarios));
 }
 

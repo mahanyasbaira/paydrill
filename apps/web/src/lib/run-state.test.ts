@@ -98,6 +98,18 @@ describe("runReducer", () => {
     expect(state.scenarios.map((s) => s.txHashes)).toEqual([["tx-1"], ["tx-2", "tx-3"]]);
   });
 
+  it("lets the last read change an early result, and never the other way round", () => {
+    const early: DrillEvent = { type: "scenario-finished", result: firstResult, provisional: true };
+    const final: DrillEvent = { type: "scenario-finished", result: { ...firstResult, verdict: "fail" } };
+    const during = play([...history.slice(0, 3), early]);
+    expect(statuses(during)).toEqual(["pass", "waiting"]);
+    expect(during.scenarios[0]!.isProvisional).toBe(true);
+    const after = play([final], during);
+    expect(statuses(after)).toEqual(["fail", "waiting"]);
+    expect(after.scenarios[0]!.isProvisional).toBeUndefined();
+    expect(statuses(play([early], after))).toEqual(["fail", "waiting"]);
+  });
+
   it("does not mutate the state it was given", () => {
     const before = play(history);
     const copy = structuredClone(before);

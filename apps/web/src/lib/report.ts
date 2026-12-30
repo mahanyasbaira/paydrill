@@ -1,4 +1,4 @@
-import type { CustomerCredit, DrillReport, ScenarioResult, Verdict, WithdrawalAttempt } from "@paydrill/shared";
+import type { CreditTiming, CustomerCredit, DrillReport, ScenarioResult, Verdict, WithdrawalAttempt } from "@paydrill/shared";
 
 /** Facts newer engines may add. Older reports don't have them, and we never fill them in ourselves. */
 export interface ReportMetadata {
@@ -6,6 +6,8 @@ export interface ReportMetadata {
   engineCommit: string | null;
   /** How long the run waited for a credit, and then for the balance to settle. */
   observation?: { creditDeadlineMs: number; settleMs: number };
+  /** The one read, after the last case, that decided every credit. Missing if this run had none. */
+  lastRead?: { at: string; customers: number };
 }
 
 export interface RecordedReport extends DrillReport {
@@ -32,6 +34,7 @@ export function readReport(value: unknown): RecordedReport {
       asset: text(metadata.asset),
       engineCommit: text(metadata.engineCommit),
       ...(isObservation(metadata.observation) && { observation: metadata.observation }),
+      ...(isLastRead(metadata.lastRead) && { lastRead: metadata.lastRead }),
     },
   };
 }
@@ -49,6 +52,7 @@ function readResult(result: Record<string, unknown>): ScenarioResult {
     txHashes: Array.isArray(result.txHashes) ? result.txHashes.filter((hash) => typeof hash === "string") : [],
     durationMs: typeof result.durationMs === "number" ? result.durationMs : 0,
     ...(isLedgers(result.ledgers) && { ledgers: result.ledgers }),
+    ...(isTiming(result.timing) && { timing: result.timing }),
     ...(isWithdrawal(result.withdrawal) && { withdrawal: result.withdrawal }),
   };
 }
@@ -65,6 +69,17 @@ const isStroops = (value: unknown) => typeof value === "string" && /^\d+$/.test(
 
 const isObservation = (value: unknown): value is { creditDeadlineMs: number; settleMs: number } =>
   isRecord(value) && [value.creditDeadlineMs, value.settleMs].every((time) => Number.isFinite(time) && Number(time) >= 0);
+
+const isTime = (value: unknown) => typeof value === "string" && !Number.isNaN(Date.parse(value));
+
+const isLastRead = (value: unknown): value is { at: string; customers: number } =>
+  isRecord(value) && isTime(value.at) && Number.isInteger(value.customers);
+
+const isTiming = (value: unknown): value is CreditTiming =>
+  isRecord(value) &&
+  [value.paidAt, value.readAt].every(isTime) &&
+  (value.firstSeenAt === null || isTime(value.firstSeenAt)) &&
+  [value.isLastRead, value.isLate].every((flag) => typeof flag === "boolean");
 
 /** The ledger each transaction is in, by hash. */
 const isLedgers = (value: unknown): value is Record<string, number> =>
@@ -84,6 +99,22 @@ export function describeTiming({ metadata: { observation } }: RecordedReport): s
   if (!observation) return "This report doesn't record how long the run waited for a credit.";
   const [wait, settle] = [observation.creditDeadlineMs, observation.settleMs].map((time) => `${Number((time / 1000).toFixed(1))} seconds`);
   return `This run waited up to ${wait} for each credit. Once the money was there, it read the balance again after ${settle}.`;
+}
+
+/** What a pass in this run can't rule out, which depends on when it stopped looking. */
+export function describeLastRead({ metadata: { lastRead } }: RecordedReport): string {
+  if (!lastRead) return "A credit that changes after that isn't in this report, so a pass can't rule out a late second credit.";
+  return `Once every case was done, it read all ${lastRead.customers} customers again, at ${formatRunTime(lastRead.at)}, and judged every credit from that. Anything later isn't in this report.`;
+}
+
+/** "Seen 6 seconds after the payment. Last read after 71 seconds." */
+export function describeCreditTiming({ paidAt, firstSeenAt, readAt, isLate }: CreditTiming): string {
+  const after = (time: string) => {
+    const seconds = Math.max(0, Math.round((Date.parse(time) - Date.parse(paidAt)) / 1000));
+    return `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+  };
+  const seen = firstSeenAt ? `Seen ${after(firstSeenAt)} after the payment${isLate ? ", which is late" : ""}.` : "Never seen in full.";
+  return `${seen} This amount was read ${after(readAt)} after the payment.`;
 }
 
 /** "29 Dec 2026, 06:00 UTC". Always UTC, so everyone reads the same time. */

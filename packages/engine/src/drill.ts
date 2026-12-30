@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DrillEvent, DrillReport, ReportMetadata, ScenarioResult } from "@paydrill/shared";
 import type { Asset } from "@stellar/stellar-sdk";
+import { conclude, type Attempt, type Reading } from "./conclude.ts";
 import { messageOf, sleep } from "./network.ts";
 import type { Ledger, Payments } from "./payments.ts";
 import { describeScenario, SCENARIOS } from "./scenarios/index.ts";
@@ -10,11 +11,10 @@ import {
   type Expectation,
   type Scenario,
   type ScenarioContext,
-  type ScenarioOutcome,
 } from "./scenarios/scenario.ts";
-import { applyStrays, type Trail } from "./strays.ts";
+import { applyStrays, findStrays, type Trail } from "./strays.ts";
 import { parseTargetUrl, TargetClient, TargetError } from "./target.ts";
-import { judge, judgeUnread, judgeWithdrawal } from "./verdict.ts";
+import { judge, judgeUnread } from "./verdict.ts";
 import { attemptWithdrawal } from "./withdrawal.ts";
 
 export interface Timing {
@@ -22,7 +22,7 @@ export interface Timing {
   /** How long a target has to credit a payment after the ledger confirmed it. */
   creditDeadlineMs: number;
   /**
-   * How long balances must then stay put. Ledgers close about every 5 s, so 10 s
+   * How long a case then waits before its own reading. Ledgers close about every 5 s, so 10 s
    * gives a target two more ledgers and several polls to credit something late,
    * twice, or to the wrong customer.
    */
@@ -64,14 +64,15 @@ export async function runDrill({
 
   let results: ScenarioResult[];
   let url: string;
+  let lastRead: ReportMetadata["lastRead"];
   try {
     if (lanes.length === 0) throw new Error("No payer accounts are configured");
     url = parseTargetUrl(targetUrl).href;
     const target = new TargetClient(targetUrl);
     const trails = [await checkTarget(target, `drill-${runId}-check`, asset)];
-    const run = async (scenario: Scenario): Promise<ScenarioResult> => {
+    const run = async (scenario: Scenario): Promise<Attempt> => {
       onEvent({ type: "scenario-started", scenarioId: scenario.id });
-      const { result, trail } = await runScenario(scenario, {
+      const { attempt, trail } = await runScenario(scenario, {
         target,
         lane: lanes[scenarios.indexOf(scenario) % lanes.length]!,
         ledger,
@@ -81,19 +82,18 @@ export async function runDrill({
         onPayment: (txHash) => onEvent({ type: "payment-sent", scenarioId: scenario.id, txHash }),
       });
       trails.push(trail);
-      if (!scenario.unassigned) onEvent({ type: "scenario-finished", result });
-      return result;
-    };
-    results = await Promise.all(scenarios.filter(({ alone }) => !alone).map(run));
-    results = await recheck(target, results, trails, timing);
-    for (const result of results) {
-      if (scenarios.find(({ id }) => id === result.id)!.unassigned) {
-        onEvent({ type: "scenario-finished", result });
+      if (!scenario.unassigned) {
+        const result = conclude(attempt, timing.creditDeadlineMs);
+        onEvent({ type: "scenario-finished", result, provisional: true });
       }
-    }
+      return attempt;
+    };
+    const attempts = await Promise.all(scenarios.filter(({ alone }) => !alone).map(run));
     for (const scenario of scenarios.filter(({ alone }) => alone)) {
-      results.push(await run(scenario));
+      attempts.push(await run(scenario));
     }
+    ({ results, lastRead } = await judgeAll(target, attempts, trails, timing));
+    for (const result of results) onEvent({ type: "scenario-finished", result });
   } catch (error) {
     onEvent({ type: "run-failed", message: messageOf(error) });
     throw error;
@@ -104,6 +104,8 @@ export async function runDrill({
     ...(engineCommit && { engineCommit }),
     ...(amountSeed && { amountSeed }),
     observation: { creditDeadlineMs: timing.creditDeadlineMs, settleMs: timing.settleMs },
+    verdictPolicy: 2,
+    lastRead,
   };
   const report: DrillReport = {
     runId,
@@ -142,28 +144,49 @@ async function checkTarget(
   };
 }
 
-/** A scenario only watches its own customers, so look at everyone's once they are all done. */
-async function recheck(
+/** Reads every customer once, now that nothing else will be sent, and judges every case from that. */
+async function judgeAll(
   target: TargetClient,
-  results: ScenarioResult[],
+  attempts: Attempt[],
   trails: Trail[],
   timing: Timing,
-): Promise<ScenarioResult[]> {
+): Promise<{ results: ScenarioResult[]; lastRead: ReportMetadata["lastRead"] }> {
+  const trailOf = (scenarioId: string) => trails.find((trail) => trail.scenarioId === scenarioId)!;
   const customerIds = trails.flatMap(({ customers }) => [...customers.keys()]);
+  let balances: ReadonlyMap<string, bigint>;
   try {
-    const balances = await retryUntil(
-      Date.now() + timing.creditDeadlineMs,
-      timing.pollMs,
-      () => readBalances(target, customerIds),
+    balances = await retryUntil(Date.now() + timing.creditDeadlineMs, timing.pollMs, () =>
+      readBalances(target, customerIds),
     );
-    return applyStrays(results, trails, balances);
   } catch (error) {
-    return results.map((result) => {
-      const trail = trails.find(({ scenarioId }) => scenarioId === result.id)!;
-      if (!trail.unassigned) return result;
-      return { ...result, ...judgeUnread(result, trail.sent, messageOf(error)) };
-    });
+    const results = attempts.map((attempt) =>
+      judgeUnread(
+        conclude(attempt, timing.creditDeadlineMs),
+        attempt.outcome?.sent ?? null,
+        messageOf(error),
+      ),
+    );
+    return { results, lastRead: null };
   }
+
+  const at = Date.now();
+  const strays = findStrays(trails, balances);
+  const results = attempts.map((attempt) => {
+    const { scenarioId, customers } = trailOf(attempt.info.id);
+    // Another case's money is that case's mismatch, so it isn't counted here as well.
+    const foreign = (id: string) =>
+      strays
+        .filter(({ customerId, from, isEarly }) => customerId === id && from !== null && from !== scenarioId && !isEarly)
+        .reduce((total, { amount }) => total + amount, 0n);
+    const growth = new Map(
+      [...customers].map(([id, start]) => [id, balances.get(id)! - start - foreign(id)]),
+    );
+    return conclude(attempt, timing.creditDeadlineMs, { at, growth });
+  });
+  return {
+    results: applyStrays(results, trails, strays),
+    lastRead: { at: new Date(at).toISOString(), customers: customerIds.length },
+  };
 }
 
 interface ScenarioOptions {
@@ -179,43 +202,13 @@ interface ScenarioOptions {
 async function runScenario(
   scenario: Scenario,
   options: ScenarioOptions,
-): Promise<{ result: ScenarioResult; trail: Trail }> {
+): Promise<{ attempt: Attempt; trail: Trail }> {
   const { target, lane, ledger, customerPrefix, timing, nextAmount, onPayment } = options;
   const startedAt = Date.now();
   const txHashes: string[] = [];
   const baselines = new Map<string, bigint>();
   const amounts: bigint[] = [];
-  let outcome: ScenarioOutcome | undefined;
-  const finish = (
-    verdict: ScenarioResult["verdict"],
-    detail: string,
-    credits: ScenarioResult["credits"] = [],
-    withdrawal?: ScenarioResult["withdrawal"],
-  ) => ({
-    result: {
-      ...describeScenario(scenario),
-      verdict,
-      credits,
-      detail,
-      txHashes,
-      ledgers: Object.fromEntries(
-        txHashes.flatMap((hash) => {
-          const ledger = lane.ledgerOf(hash);
-          return ledger === undefined ? [] : [[hash, ledger]];
-        }),
-      ),
-      durationMs: Date.now() - startedAt,
-      ...(withdrawal && { withdrawal }),
-    },
-    trail: {
-      scenarioId: scenario.id,
-      unassigned: scenario.unassigned === true,
-      sent: outcome?.sent ?? null,
-      amounts,
-      customers: baselines,
-      owed: new Map(outcome?.expected.map(({ customerId, amount }) => [customerId, amount])),
-    },
-  });
+  const seen: Partial<Attempt> = {};
 
   const context: ScenarioContext = {
     nextAmount() {
@@ -236,30 +229,52 @@ async function runScenario(
   };
 
   try {
-    outcome = await scenario.run(context);
-    const { sent, expected, withdrawal: plan } = outcome;
-    const observed = await watchBalances(target, expected, baselines, timing);
-    const judgement = judge(expected, observed, timing.creditDeadlineMs / 1000);
-    const credits = expected.map(({ customerId, amount }) => ({
-      customerId,
-      expected: amount.toString(),
-      observed: observed.get(customerId)!.toString(),
-    }));
+    const outcome = await scenario.run(context);
+    seen.outcome = outcome;
+    seen.paidAt = Date.now();
+    // Nobody is owed this money, so finding it on any customer is a mismatch.
+    if (outcome.withdrawal) amounts.push(outcome.withdrawal.amount);
+    Object.assign(seen, await watchBalances(target, outcome.expected, baselines, timing));
     // If the target never saw the control payment, a refusal would prove nothing.
-    if (!plan || judgement.verdict === "error") {
-      return finish(judgement.verdict, `${sent} ${judgement.detail}`, credits);
+    if (outcome.withdrawal && judge(outcome.expected, seen.first!.growth, 0).verdict !== "error") {
+      seen.withdrawal = await attemptWithdrawal(outcome.withdrawal, {
+        target,
+        ledger,
+        to: lane.address,
+        timing,
+      });
+      if (seen.withdrawal.txHash) {
+        txHashes.push(seen.withdrawal.txHash);
+        onPayment(seen.withdrawal.txHash);
+      }
     }
-    const withdrawal = await attemptWithdrawal(plan, { target, ledger, to: lane.address, timing });
-    if (withdrawal.txHash) {
-      txHashes.push(withdrawal.txHash);
-      onPayment(withdrawal.txHash);
-    }
-    const { verdict, detail } = judgeWithdrawal(judgement, withdrawal);
-    return finish(verdict, `${sent} ${detail}`, credits, withdrawal);
   } catch (error) {
-    if (error instanceof ScenarioSkipped) return finish("skipped", error.message);
-    return finish("error", messageOf(error));
+    if (error instanceof ScenarioSkipped) seen.skipped = error.message;
+    else seen.problem = messageOf(error);
   }
+
+  return {
+    attempt: {
+      ...seen,
+      info: describeScenario(scenario),
+      txHashes,
+      ledgers: Object.fromEntries(
+        txHashes.flatMap((hash) => {
+          const ledger = lane.ledgerOf(hash);
+          return ledger === undefined ? [] : [[hash, ledger]];
+        }),
+      ),
+      durationMs: Date.now() - startedAt,
+    },
+    trail: {
+      scenarioId: scenario.id,
+      unassigned: scenario.unassigned === true,
+      sent: seen.outcome?.sent ?? null,
+      amounts,
+      customers: baselines,
+      owed: new Map(seen.outcome?.expected.map(({ customerId, amount }) => [customerId, amount])),
+    },
+  };
 }
 
 /**
@@ -271,26 +286,28 @@ async function watchBalances(
   expected: Expectation[],
   baselines: ReadonlyMap<string, bigint>,
   timing: Timing,
-): Promise<Map<string, bigint>> {
+): Promise<Pick<Attempt, "first" | "firstSeenAt">> {
   const customerIds = expected.map(({ customerId }) => customerId);
   const readUntil = (deadline: number) =>
-    retryUntil(deadline, timing.pollMs, async () => {
+    retryUntil(deadline, timing.pollMs, async (): Promise<Reading> => {
       const balances = await readBalances(target, customerIds);
-      return new Map([...balances].map(([id, balance]) => [id, balance - baselines.get(id)!]));
+      const growth = new Map([...balances].map(([id, balance]) => [id, balance - baselines.get(id)!]));
+      return { at: Date.now(), growth };
     });
 
   const deadline = Date.now() + timing.creditDeadlineMs;
   for (;;) {
-    const growth = await readUntil(deadline);
+    const reading = await readUntil(deadline);
     const everyoneIsPaid = expected.every(
-      ({ customerId, amount }) => growth.get(customerId)! >= amount,
+      ({ customerId, amount }) => reading.growth.get(customerId)! >= amount,
     );
-    if (everyoneIsPaid) break;
-    if (Date.now() >= deadline) return growth;
+    if (everyoneIsPaid) {
+      await sleep(timing.settleMs);
+      return { first: await readUntil(Date.now() + timing.creditDeadlineMs), firstSeenAt: reading.at };
+    }
+    if (Date.now() >= deadline) return { first: reading };
     await sleep(timing.pollMs);
   }
-  await sleep(timing.settleMs);
-  return readUntil(Date.now() + timing.creditDeadlineMs);
 }
 
 async function readBalances(target: TargetClient, customerIds: string[]): Promise<Map<string, bigint>> {

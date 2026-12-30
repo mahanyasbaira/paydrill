@@ -5,6 +5,7 @@ import { formatStroopCount } from "../lib/amount.ts";
 import { copy } from "../lib/copy.ts";
 import { developerCheck, explanation } from "../lib/developer-checks.ts";
 import { explorerUrl } from "../lib/explorer.ts";
+import { describeCreditTiming } from "../lib/report.ts";
 import { CreditBars } from "./credit-bars.tsx";
 import { StatusIcon, statusDisplay } from "./status.tsx";
 
@@ -35,6 +36,12 @@ export function CaseDetail({ item, hideTitle = false }: { item: Case; hideTitle?
           <div>
             <dt>What to check</dt>
             <dd>{check}</dd>
+          </div>
+        )}
+        {result?.timing && (
+          <div>
+            <dt>Timing</dt>
+            <dd>{describeCreditTiming(result.timing)}</dd>
           </div>
         )}
         {result?.withdrawal && (

@@ -58,10 +58,11 @@ export function startMuxLedger(
     [
       ...["run", "--rm", "--init", "--name", NAME, ...isolation],
       ...["--publish", `127.0.0.1:${MUXLEDGER_PORT}:3001`],
-      ...Object.entries(settings).flatMap(([name, value]) => ["--env", `${name}=${value}`]),
+      ...Object.keys(settings).flatMap((name) => ["--env", name]),
       ...[IMAGE, "sh", "-c", programs],
     ],
-    { stdio: "inherit", detached: true },
+    // By name only: other users of this computer can read a command's arguments.
+    { stdio: "inherit", detached: true, env: { ...process.env, ...settings } },
   );
 }
 

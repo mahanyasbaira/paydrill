@@ -35,6 +35,20 @@ export interface WithdrawalAttempt {
   txHash: string | null;
 }
 
+/** When a case's money was paid and seen. Times are ours: we ask about once a second. */
+export interface CreditTiming {
+  /** When the ledger had the case's last payment. */
+  paidAt: string;
+  /** When we first saw everyone with at least what they were owed, or null if we never did. */
+  firstSeenAt: string | null;
+  /** When the balances in `credits` were read. */
+  readAt: string;
+  /** Whether that was the one read of every customer at the end of the run. */
+  isLastRead: boolean;
+  /** The right amount, but only after the deadline. Still a pass. */
+  isLate: boolean;
+}
+
 export interface ScenarioResult extends ScenarioInfo {
   verdict: Verdict;
   credits: CustomerCredit[];
@@ -45,6 +59,8 @@ export interface ScenarioResult extends ScenarioInfo {
   /** Ledger number for each payment the drill sent. Missing from older reports. */
   ledgers?: Record<string, number>;
   durationMs: number;
+  /** Missing from older reports, and from cases with no credits to read. */
+  timing?: CreditTiming;
   /** Only on scenarios that go on to withdraw what was credited. */
   withdrawal?: WithdrawalAttempt;
 }
@@ -70,13 +86,21 @@ export interface ReportMetadata {
   amountSeed?: string;
   /** How balances were watched: up to `creditDeadlineMs` for a credit, then `settleMs` more. */
   observation?: { creditDeadlineMs: number; settleMs: number };
+  /**
+   * 2: one read of every customer, after the last case, decides every credit.
+   * Missing means 1: most cases were decided by their own reading and never looked at again.
+   */
+  verdictPolicy?: 2;
+  /** That last read. Null when the balances could not be read. */
+  lastRead?: { at: string; customers: number } | null;
 }
 
 export type DrillEvent =
   | { type: "run-started"; runId: string; scenarios: ScenarioInfo[] }
   | { type: "scenario-started"; scenarioId: string }
   | { type: "payment-sent"; scenarioId: string; txHash: string }
-  | { type: "scenario-finished"; result: ScenarioResult }
+  /** A provisional result can still change. The same case is sent again after the last read. */
+  | { type: "scenario-finished"; result: ScenarioResult; provisional?: true }
   | { type: "run-finished"; report: DrillReport }
   | { type: "run-failed"; message: string };
 

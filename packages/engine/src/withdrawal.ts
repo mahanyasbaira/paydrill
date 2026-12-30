@@ -28,7 +28,8 @@ export async function attemptWithdrawal(
   let vaultAfter = await ledger.balanceOf(vault);
   while (vaultAfter >= vaultBefore && Date.now() < deadline) {
     await sleep(timing.pollMs);
-    vaultAfter = await ledger.balanceOf(vault);
+    // One failed look must not throw away the balances we already have.
+    vaultAfter = await ledger.balanceOf(vault).catch(() => vaultAfter);
   }
 
   return {
@@ -43,11 +44,12 @@ export async function attemptWithdrawal(
   };
 }
 
-/** A hash the ledger does not know is only a claim, so it stays out of the report. */
+/** A hash the ledger does not confirm, or cannot look up, is only a claim, so it stays out of the report. */
 async function confirmedHash(
   answer: WithdrawalAnswer | { outcome: "unclear" },
   ledger: Ledger,
 ): Promise<string | null> {
   if (answer.outcome !== "paid") return null;
-  return (await ledger.confirms(answer.txHash)) ? answer.txHash : null;
+  const isConfirmed = await ledger.confirms(answer.txHash).catch(() => false);
+  return isConfirmed ? answer.txHash : null;
 }

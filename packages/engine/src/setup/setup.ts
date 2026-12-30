@@ -23,17 +23,36 @@ export async function setupProblem(env: NodeJS.Dict<string> = readEnv()): Promis
   } catch (error) {
     return messageOf(error);
   }
-  const contracts: string[] = [];
+  if (!env.PAYDRILL_NETWORK_PASSPHRASE) return "PAYDRILL_NETWORK_PASSPHRASE is not set.";
+  const contracts = [config.batchPayerId, config.lookalikeTokenId];
+  const shopAccounts: string[] = [];
   for (const name of SAMPLE_SHOPS) {
-    const vault = env[`PAYDRILL_${name}_VAULT`];
-    if (!vault) return `PAYDRILL_${name}_VAULT is not set.`;
-    contracts.push(vault);
+    const setting = (field: string) => env[`PAYDRILL_${name}_${field}`];
+    const missing = ["ACCOUNT", "SECRET", "VAULT"].find((field) => !setting(field));
+    if (missing) return `PAYDRILL_${name}_${missing} is not set.`;
+    if (!isKeyFor(setting("SECRET")!, setting("ACCOUNT")!)) {
+      return `PAYDRILL_${name}_SECRET is not the key for PAYDRILL_${name}_ACCOUNT.`;
+    }
+    shopAccounts.push(setting("ACCOUNT")!);
+    contracts.push(setting("VAULT")!);
   }
   const server = await connectToTestnet(config.rpcUrl);
-  const accounts = [config.issuer, ...config.payers].map((keypair) => keypair.publicKey());
+  const accounts = [
+    ...[config.issuer, ...config.payers].map((keypair) => keypair.publicKey()),
+    config.wrongIssuerAsset.getIssuer()!,
+    ...shopAccounts,
+  ];
   return (await allExist(server, { accounts, contracts }))
     ? null
     : "Some accounts or contracts are no longer on testnet.";
+}
+
+function isKeyFor(secret: string, account: string): boolean {
+  try {
+    return Keypair.fromSecret(secret).publicKey() === account;
+  } catch {
+    return false;
+  }
 }
 
 /** Creates and funds throwaway testnet accounts and a test asset, then saves them in .env. */
