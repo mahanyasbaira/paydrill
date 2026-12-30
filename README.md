@@ -197,7 +197,7 @@ Setup also deploys a new `deposit-vault` for each sample shop, so those IDs chan
 6. If that last read fails, a pass or a missing credit becomes unavailable. A customer with too much stays a mismatch.
 7. In the heist, the vault's balance on the ledger decides, not the shop's answer.
 
-The recorded runs above were made before steps 4 and 6 worked this way. Most of their cases were decided at step 3, so they can't rule out a second credit that came later.
+The recorded runs above were made before steps 4 and 6 worked this way. Most of their cases were decided at step 3, so they can't rule out a second credit that came later. We drilled both shops again later that day with the last read in place, and every verdict was the same: [Careful Shop](docs/evidence/careful-shop-last-read.json) 16 passed, [Naive Shop](docs/evidence/naive-shop-last-read.json) 10 passed and the same 6 mismatches.
 
 A transaction link proves what happened on Stellar. The credited amount is what your system says about itself, and Paydrill doesn't read your database.
 

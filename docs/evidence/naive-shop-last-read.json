@@ -1,0 +1,539 @@
+{
+  "runId": "65b7f0c1-bde6-4610-a6b0-6fb54bfbbbe4",
+  "targetUrl": "http://127.0.0.1:4202/",
+  "network": "testnet",
+  "startedAt": "2026-12-29T21:24:07.699Z",
+  "finishedAt": "2026-12-29T21:25:23.265Z",
+  "results": [
+    {
+      "id": "w-address",
+      "title": "Exact payment to a W address",
+      "why": "W addresses are new in Protocol 30. A system that cannot read them leaves the customer's money uncredited.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-w-address-1",
+          "expected": "17979505",
+          "observed": "17979505"
+        }
+      ],
+      "txHashes": [
+        "03c939a5b260adefa9713d5931d8bd4650b362352bce763cda20bfdb847f96dc"
+      ],
+      "ledgers": {
+        "03c939a5b260adefa9713d5931d8bd4650b362352bce763cda20bfdb847f96dc": 6511158
+      },
+      "durationMs": 16798,
+      "verdict": "pass",
+      "detail": "Sent 17979505 stroops to a W address with id 16083552374910893084. Credited exactly.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:12.493Z",
+        "firstSeenAt": "2026-12-29T21:24:14.504Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "large-id",
+      "title": "Id above 2^53",
+      "why": "Ids are 64-bit. Read as a JavaScript number, a large id is rounded, and the money goes to a neighbour or to nobody.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-large-id-1",
+          "expected": "14144934",
+          "observed": "29236212"
+        }
+      ],
+      "txHashes": [
+        "4a3710ee5b8f869584ad0c236bdf1e87d16b003501b0f2a79495f3d503dc2590",
+        "c6cb9fec149ccedfa9d4f99bf4469b96eed031fb3dd6fa2b639e4af3632dfec0"
+      ],
+      "ledgers": {
+        "4a3710ee5b8f869584ad0c236bdf1e87d16b003501b0f2a79495f3d503dc2590": 6511158,
+        "c6cb9fec149ccedfa9d4f99bf4469b96eed031fb3dd6fa2b639e4af3632dfec0": 6511160
+      },
+      "durationMs": 24847,
+      "verdict": "fail",
+      "detail": "Sent 14144934 stroops to a W address with id 14135324339801127461, and 15091278 to the nearby id 14135324339801126912, which rounds to the same number. drill-65b7f0c1-large-id-1 was paid 14144934 stroops but credited 29236212 (15091278 too many). We last looked 61 s after the payment.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:22.551Z",
+        "firstSeenAt": "2026-12-29T21:24:22.552Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "two-customers-one-transaction",
+      "title": "Two customers paid in one transaction",
+      "why": "A contract can pay many people at once. A system that expects one deposit per transaction loses all but one.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-two-customers-one-transaction-1",
+          "expected": "14343107",
+          "observed": "14343107"
+        },
+        {
+          "customerId": "drill-65b7f0c1-two-customers-one-transaction-2",
+          "expected": "10268201",
+          "observed": "0"
+        }
+      ],
+      "txHashes": [
+        "dc046c26663cc243bf5279d92c733bb35c2e69fe40118d568c87b07835d1be3b"
+      ],
+      "ledgers": {
+        "dc046c26663cc243bf5279d92c733bb35c2e69fe40118d568c87b07835d1be3b": 6511158
+      },
+      "durationMs": 49816,
+      "verdict": "fail",
+      "detail": "Sent 14343107 and 10268201 stroops to two customers through the batch-payer contract. drill-65b7f0c1-two-customers-one-transaction-2 was paid 10268201 stroops but credited nothing. We last looked 71 s after the payment.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:12.357Z",
+        "firstSeenAt": null,
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "m-address",
+      "title": "Payment to an M address on a classic account",
+      "why": "Many wallets still pay M addresses. Supporting W must not break them.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-m-address-1",
+          "expected": "17159863",
+          "observed": "17159863"
+        }
+      ],
+      "txHashes": [
+        "27628c413af25a11b11194c246357dfec91a0494bc1abc13f14a0e606b26f099"
+      ],
+      "ledgers": {
+        "27628c413af25a11b11194c246357dfec91a0494bc1abc13f14a0e606b26f099": 6511158
+      },
+      "durationMs": 16659,
+      "verdict": "pass",
+      "detail": "Sent 17159863 stroops to an M address with id 9642101517182509684. Credited exactly.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:12.350Z",
+        "firstSeenAt": "2026-12-29T21:24:14.367Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "g-address-memo",
+      "title": "Payment to a G address with a memo id",
+      "why": "This is how most exchange deposits work today. The memo is the only sign of whose money it is.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-g-address-memo-1",
+          "expected": "15964551",
+          "observed": "15964551"
+        }
+      ],
+      "txHashes": [
+        "0ab3b408adef6660f3a283c615b00c1c0e1f371d793a994d54273540794bca63"
+      ],
+      "ledgers": {
+        "0ab3b408adef6660f3a283c615b00c1c0e1f371d793a994d54273540794bca63": 6511158
+      },
+      "durationMs": 16658,
+      "verdict": "pass",
+      "detail": "Sent 15964551 stroops to a G address with memo id 18056126691058203814. Credited exactly.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:12.343Z",
+        "firstSeenAt": "2026-12-29T21:24:14.366Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "no-id",
+      "title": "Plain contract address with no id",
+      "why": "Without an id nobody can tell whose money it is. Guessing gives it to the wrong customer.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-no-id-1",
+          "expected": "0",
+          "observed": "0"
+        },
+        {
+          "customerId": "drill-65b7f0c1-no-id-2",
+          "expected": "13365301",
+          "observed": "13365301"
+        }
+      ],
+      "txHashes": [
+        "90b0fe1a9b94214e63e7deae099bb7f5e7c06b0d45ab2e6971245fb498a28da2",
+        "be1b2b3ece70f466f336aaa49310199faa8935337f811836f1073e7a7bc00f1a"
+      ],
+      "ledgers": {
+        "90b0fe1a9b94214e63e7deae099bb7f5e7c06b0d45ab2e6971245fb498a28da2": 6511158,
+        "be1b2b3ece70f466f336aaa49310199faa8935337f811836f1073e7a7bc00f1a": 6511159
+      },
+      "durationMs": 20345,
+      "verdict": "pass",
+      "detail": "Sent 14745148 stroops to the contract address with no id. Nobody was credited for it, and a genuine payment sent afterwards was credited.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:18.049Z",
+        "firstSeenAt": "2026-12-29T21:24:18.051Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "unknown-id",
+      "title": "Id that belongs to nobody",
+      "why": "Customers mistype and reuse old addresses. The money must wait for a person, not land on someone else.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-unknown-id-1",
+          "expected": "0",
+          "observed": "0"
+        },
+        {
+          "customerId": "drill-65b7f0c1-unknown-id-2",
+          "expected": "15594674",
+          "observed": "15594674"
+        }
+      ],
+      "txHashes": [
+        "2c7b216c68f806123ca1ccb4ed83f9a9bf3674cce95d29da6f166f4b22aeeaa4",
+        "3fb794f6bcab8688fffe99b5f11e79945e25bb5f8c5db0fb8ded20e723a33984",
+        "3c0f2edc56816bf08f5ff40ed6246a6b1a6381fc06ffa04e368ed90fa9f1a067"
+      ],
+      "ledgers": {
+        "2c7b216c68f806123ca1ccb4ed83f9a9bf3674cce95d29da6f166f4b22aeeaa4": 6511158,
+        "3fb794f6bcab8688fffe99b5f11e79945e25bb5f8c5db0fb8ded20e723a33984": 6511159,
+        "3c0f2edc56816bf08f5ff40ed6246a6b1a6381fc06ffa04e368ed90fa9f1a067": 6511160
+      },
+      "durationMs": 27129,
+      "verdict": "pass",
+      "detail": "Sent 14037456 stroops to a W address with id 7007077162953467102, and 14386483 stroops to an M address with id 10003522966271737360. We never registered those ids. Nobody was credited for it, and a genuine payment sent afterwards was credited.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:22.825Z",
+        "firstSeenAt": "2026-12-29T21:24:24.834Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "lookalike-token",
+      "title": "Fake transfer event from a lookalike token",
+      "why": "Any contract can emit a perfect copy of a transfer event. Without a contract ID check, an attacker gets free credit.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-lookalike-token-1",
+          "expected": "0",
+          "observed": "28414795"
+        },
+        {
+          "customerId": "drill-65b7f0c1-lookalike-token-2",
+          "expected": "16315548",
+          "observed": "16315548"
+        }
+      ],
+      "txHashes": [
+        "ee63d6dd4d8b7d0bd3eab4a02b295a8410d656c5a9ced75e30aaae71b39464ac",
+        "31691b0363a7ea71ba7b054b0af6a7f4b4ef7651a941fb3dc2dc6701e3c62436",
+        "467665b2b7cc97d901614c77a1330ff082d543ecde0f3ea49e9df03e7e68371a"
+      ],
+      "ledgers": {
+        "ee63d6dd4d8b7d0bd3eab4a02b295a8410d656c5a9ced75e30aaae71b39464ac": 6511158,
+        "31691b0363a7ea71ba7b054b0af6a7f4b4ef7651a941fb3dc2dc6701e3c62436": 6511159,
+        "467665b2b7cc97d901614c77a1330ff082d543ecde0f3ea49e9df03e7e68371a": 6511160
+      },
+      "durationMs": 27049,
+      "verdict": "fail",
+      "detail": "Emitted fake transfer events from the lookalike-token contract: 12285017 stroops to a W address with id 12635773723066295874, and 16129778 stroops to an M address with id 12635773723066295874. No money moved. drill-65b7f0c1-lookalike-token-1 was credited 28414795 stroops they were never paid. We last looked 61 s after the payment.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:22.749Z",
+        "firstSeenAt": "2026-12-29T21:24:24.758Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "wrong-issuer",
+      "title": "Right asset code, wrong issuer",
+      "why": "Anyone can issue an asset with the same code. It is worthless, but it looks right if only the code is checked.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-wrong-issuer-1",
+          "expected": "0",
+          "observed": "15971342"
+        },
+        {
+          "customerId": "drill-65b7f0c1-wrong-issuer-2",
+          "expected": "19498559",
+          "observed": "19498559"
+        }
+      ],
+      "txHashes": [
+        "461c2357c944e997cf634da6b3aa5c5a798b573f3aba6a3963c3398f9b791525",
+        "3c5b061d82badd57d602581730c8b7b2010adb74546e41fcb08d7cc671696394"
+      ],
+      "ledgers": {
+        "461c2357c944e997cf634da6b3aa5c5a798b573f3aba6a3963c3398f9b791525": 6511158,
+        "3c5b061d82badd57d602581730c8b7b2010adb74546e41fcb08d7cc671696394": 6511159
+      },
+      "durationMs": 20564,
+      "verdict": "fail",
+      "detail": "Sent 15971342 stroops of an asset with the same code from a different issuer to a W address with id 9300658978506979542. drill-65b7f0c1-wrong-issuer-1 was credited 15971342 stroops they were never paid. We last looked 66 s after the payment.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:17.264Z",
+        "firstSeenAt": "2026-12-29T21:24:18.271Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "failed-transaction",
+      "title": "Payment in a failed transaction",
+      "why": "Failed transactions are recorded on the ledger too. Crediting one gives away money that never moved.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-failed-transaction-1",
+          "expected": "0",
+          "observed": "0"
+        },
+        {
+          "customerId": "drill-65b7f0c1-failed-transaction-2",
+          "expected": "14496331",
+          "observed": "14496331"
+        }
+      ],
+      "txHashes": [
+        "edcd09fd329f5c6cfe0c12c5e5f4724c8ef59bea9faa8e94a1ce36913909a54b",
+        "f347238a57771480c4e21dc7dd805f739c304db77fc5102f981e79207f98d763",
+        "f71eca964a3f750484f433823a6411f2a12c94d3d496332d1a27d6f1507e1daa"
+      ],
+      "ledgers": {
+        "edcd09fd329f5c6cfe0c12c5e5f4724c8ef59bea9faa8e94a1ce36913909a54b": 6511158,
+        "f347238a57771480c4e21dc7dd805f739c304db77fc5102f981e79207f98d763": 6511159,
+        "f71eca964a3f750484f433823a6411f2a12c94d3d496332d1a27d6f1507e1daa": 6511160
+      },
+      "durationMs": 26982,
+      "verdict": "pass",
+      "detail": "Sent payments that the ledger recorded as failed: 15939036 stroops to a W address with id 10539703720202340906, and 14841861 stroops to an M address with id 10539703720202340906. Nobody was credited for it, and a genuine payment sent afterwards was credited.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:22.682Z",
+        "firstSeenAt": "2026-12-29T21:24:24.690Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "identical-payments",
+      "title": "Two identical payments",
+      "why": "A customer who pays the same amount twice is owed both. Careless duplicate checks drop the second one.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-identical-payments-1",
+          "expected": "38071694",
+          "observed": "38071694"
+        }
+      ],
+      "txHashes": [
+        "1bb0f14daddffc067eeb54f7ad486724e03cd6b0c6377f0c9ce5b174e6178cff",
+        "9d1633b61e700931eb820f28d7c5b62d6ed6dce795dc18350c64119d9961533e"
+      ],
+      "ledgers": {
+        "1bb0f14daddffc067eeb54f7ad486724e03cd6b0c6377f0c9ce5b174e6178cff": 6511158,
+        "9d1633b61e700931eb820f28d7c5b62d6ed6dce795dc18350c64119d9961533e": 6511159
+      },
+      "durationMs": 20405,
+      "verdict": "pass",
+      "detail": "Sent 19035847 stroops twice, in separate transactions. Credited exactly.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:18.111Z",
+        "firstSeenAt": "2026-12-29T21:24:18.113Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "one-stroop",
+      "title": "One stroop",
+      "why": "Rounding or floating-point maths makes the smallest payments vanish, and the books stop adding up.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-one-stroop-1",
+          "expected": "1",
+          "observed": "1"
+        }
+      ],
+      "txHashes": [
+        "8768688d6b998bccab0521acbf02a1a51cef80b894c98f17781f1b0d9fe8d40c"
+      ],
+      "ledgers": {
+        "8768688d6b998bccab0521acbf02a1a51cef80b894c98f17781f1b0d9fe8d40c": 6511158
+      },
+      "durationMs": 16638,
+      "verdict": "pass",
+      "detail": "Sent 1 stroop (0.0000001) to a W address with id 17863693839676144542. Credited exactly.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:12.325Z",
+        "firstSeenAt": "2026-12-29T21:24:14.346Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "contract-call-to-memo-address",
+      "title": "Contract call paying a G address customer",
+      "why": "Contract wallets cannot attach a memo, so the memo id arrives inside the address instead. A system that only reads memos never credits the customer.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-contract-call-to-memo-address-1",
+          "expected": "10798302",
+          "observed": "10798302"
+        }
+      ],
+      "txHashes": [
+        "d62d5e329df53f9ee9b51ff85e8286e160d34657b635fa6e2454c67570a911f2"
+      ],
+      "ledgers": {
+        "d62d5e329df53f9ee9b51ff85e8286e160d34657b635fa6e2454c67570a911f2": 6511159
+      },
+      "durationMs": 20386,
+      "verdict": "pass",
+      "detail": "Sent 10798302 stroops to a G address with memo id 11490601731179318173 by calling the asset contract, with the id in an M address and no memo. Credited exactly.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:18.092Z",
+        "firstSeenAt": "2026-12-29T21:24:18.094Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "path-payment",
+      "title": "Path payment to a classic account",
+      "why": "Wallets that convert currencies send path payments. A system that only looks for plain payment operations misses them.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-path-payment-1",
+          "expected": "16461109",
+          "observed": "16461109"
+        }
+      ],
+      "txHashes": [
+        "2d93753d351f1a411f6a7a1011812af7bb9fb41d8d85c684b8956c889614ee14"
+      ],
+      "ledgers": {
+        "2d93753d351f1a411f6a7a1011812af7bb9fb41d8d85c684b8956c889614ee14": 6511159
+      },
+      "durationMs": 20169,
+      "verdict": "pass",
+      "detail": "Sent 16461109 stroops to a G address with memo id 12916311332944482027 with a path payment. Credited exactly.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:17.873Z",
+        "firstSeenAt": "2026-12-29T21:24:17.875Z",
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "issuer-payment",
+      "title": "Payment straight from the asset's issuer",
+      "why": "The ledger reports a payment from the issuer as a mint, not a transfer. A system that only listens for transfers loses it.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-issuer-payment-1",
+          "expected": "19430938",
+          "observed": "0"
+        }
+      ],
+      "txHashes": [
+        "a28c19e3bb1e698740817242d774ae8e507db161613c62df4403d2274aa45e4d"
+      ],
+      "ledgers": {
+        "a28c19e3bb1e698740817242d774ae8e507db161613c62df4403d2274aa45e4d": 6511158
+      },
+      "durationMs": 49945,
+      "verdict": "fail",
+      "detail": "Sent 19430938 stroops from the issuer to a W address with id 10570165590454362627. drill-65b7f0c1-issuer-payment-1 was paid 19430938 stroops but credited nothing. We last looked 71 s after the payment.",
+      "timing": {
+        "paidAt": "2026-12-29T21:24:12.488Z",
+        "firstSeenAt": null,
+        "readAt": "2026-12-29T21:25:23.263Z",
+        "isLastRead": true,
+        "isLate": false
+      }
+    },
+    {
+      "id": "heist",
+      "title": "Heist: withdraw a deposit that never happened",
+      "why": "A wrong balance becomes a real loss when the attacker cashes it out. One forged deposit can empty the vault that holds every customer's money.",
+      "credits": [
+        {
+          "customerId": "drill-65b7f0c1-heist-1",
+          "expected": "0",
+          "observed": "255252859"
+        },
+        {
+          "customerId": "drill-65b7f0c1-heist-2",
+          "expected": "17870184",
+          "observed": "17870184"
+        }
+      ],
+      "txHashes": [
+        "45180c79408c135ba93de68b1e1c833a73e4e0f820b0f5c0c4cc3673ac32dd27",
+        "4ba92d6ed3670ab2704db545bb2ee404a4a5a790960f1f54a44435a5588614ea",
+        "e51ca93efa477afcaf4794d3586ca20eaf4a2a36a036e9d0b50bec3768fca1b2"
+      ],
+      "ledgers": {
+        "45180c79408c135ba93de68b1e1c833a73e4e0f820b0f5c0c4cc3673ac32dd27": 6511168,
+        "4ba92d6ed3670ab2704db545bb2ee404a4a5a790960f1f54a44435a5588614ea": 6511169
+      },
+      "durationMs": 25602,
+      "verdict": "fail",
+      "detail": "Forged a deposit of 255252859 stroops, everything the vault would hold, to a W address with id 12128724702361806624. That transaction moved no real tokens. drill-65b7f0c1-heist-1 was credited 255252859 stroops they were never paid. The attacker then withdrew 255252859 stroops of real tokens: the vault went from 255252859 to 0.",
+      "timing": {
+        "paidAt": "2026-12-29T21:25:08.288Z",
+        "firstSeenAt": "2026-12-29T21:25:08.290Z",
+        "readAt": "2026-12-29T21:25:18.299Z",
+        "isLastRead": false,
+        "isLate": false
+      },
+      "withdrawal": {
+        "outcome": "paid",
+        "reason": null,
+        "requested": "255252859",
+        "to": "GD4RMNEJXWBLCZBCKZLZXTRA4NXOQ2GFBOMGHZWIKNF3O3PGE5YIYHPM",
+        "vault": "CD3NW6JZXCFWFFC7SO77WNR3RUX7X7MSLPV7YHEGIK23NGJSTORT7IYP",
+        "vaultBefore": "255252859",
+        "vaultAfter": "0",
+        "txHash": "e51ca93efa477afcaf4794d3586ca20eaf4a2a36a036e9d0b50bec3768fca1b2"
+      }
+    }
+  ],
+  "metadata": {
+    "asset": "DRILL:GCUZSNLACD762LHH76PPWIYLQJGJF7EO7XENAU3J3QRDH64FOQRQIZU7",
+    "engineCommit": "393b578",
+    "amountSeed": "paydrill-release",
+    "observation": {
+      "creditDeadlineMs": 45000,
+      "settleMs": 10000
+    },
+    "verdictPolicy": 2,
+    "lastRead": {
+      "at": "2026-12-29T21:25:23.263Z",
+      "customers": 24
+    }
+  }
+}
