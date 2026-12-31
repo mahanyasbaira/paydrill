@@ -31,6 +31,26 @@
   background: rgb(241 244 236 / 0.14);
 }
 
+.top-bar .button {
+  white-space: nowrap;
+}
+
+/* On a phone the icons stand alone, and their words stay for screen readers. */
+@media (max-width: 639px) {
+  .top-bar .button {
+    min-width: 44px;
+    padding-inline: 10px;
+  }
+
+  .bar-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .tray {
   position: relative;
   height: 320svh;

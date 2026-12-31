@@ -1,4 +1,4 @@
-import { IconBrandGithub, IconCopy, IconDownload } from "@tabler/icons-react";
+import { IconBrandGithub, IconCopy, IconDownload, IconPlayerPlay } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Toaster } from "sonner";
@@ -22,6 +22,7 @@ import { Tray } from "./tray.tsx";
 const REPOSITORY: string | undefined = import.meta.env.VITE_REPOSITORY;
 /** Where the hosted drill is, set when building. Without it the page is only the recorded report. */
 const LIVE_URL: string | undefined = import.meta.env.VITE_LIVE_URL;
+const FILM = "https://youtu.be/B5fh161QBHM";
 const LEAD = "issuer-payment";
 const names = recordings.map(({ name }) => name);
 
@@ -59,11 +60,16 @@ export function JudgePage() {
             Run a drill
           </a>
         )}
+        <a className="button button-text" href={FILM} target="_blank" rel="noreferrer">
+          <IconPlayerPlay size={18} stroke={1.75} aria-hidden />
+          <span className="bar-word">Film</span>
+          <span className="visually-hidden">, opens on YouTube in a new tab</span>
+        </a>
         <SoundButton />
         {REPOSITORY && (
           <a className="button button-text" href={REPOSITORY}>
             <IconBrandGithub size={18} stroke={1.75} aria-hidden />
-            Source
+            <span className="bar-word">Source</span>
           </a>
         )}
       </TopBar>
